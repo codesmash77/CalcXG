@@ -1,0 +1,71 @@
+import React from 'react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup } from '@testing-library/react';
+import { afterEach, beforeEach, expect, test } from 'vitest';
+import '@testing-library/jest-dom/vitest';
+
+beforeEach(() => window.localStorage.clear());
+afterEach(cleanup);
+import App from './App';
+
+const click = name => fireEvent.click(screen.getByRole('button', { name }));
+const key = value => fireEvent.keyDown(document.body, { key: value });
+const readout = () => screen.getByTestId('calculator-readout');
+
+test('uses the real keypad to evaluate, edit and recall a result', () => {
+  render(<App />);
+  ['9', 'Add', '3', 'Equals'].forEach(click);
+  expect(readout()).toHaveTextContent('12');
+  click('Backspace');
+  expect(readout()).toHaveTextContent(/^1$/);
+  click('Recall result 12 for 9+3 in radians');
+  expect(readout()).toHaveFocus();
+  expect(readout()).toHaveTextContent('12');
+  click('Clear history');
+  expect(screen.getByText('No calculations yet.')).toBeInTheDocument();
+});
+
+test('supports physical keyboard and inline, recoverable errors', () => {
+  render(<App />);
+  ['1', '/', '0', 'Enter'].forEach(key);
+  expect(screen.getByRole('status')).toHaveTextContent('no finite real result');
+  ['Backspace', '2', '='].forEach(key);
+  expect(readout()).toHaveTextContent('0.5');
+  expect(screen.getByRole('status')).toHaveTextContent('Result: 0.5');
+  key('Escape');
+  expect(readout()).toHaveTextContent(/^0$/);
+});
+
+test('includes accessible scientific controls with a radians hint', () => {
+  render(<App />);
+  click('Scientific');
+  expect(screen.getByText('Trig uses radians.')).toBeInTheDocument();
+  ['Square root', '8', '1', 'Close parenthesis', 'Equals'].forEach(click);
+  expect(readout()).toHaveTextContent(/^9$/);
+});
+
+test('keeps history and angle after reload and removes cleared history from storage', () => {
+  const first = render(<App />);
+  click('Scientific');
+  click('Degrees');
+  ['Sine', '3', '0', 'Close parenthesis', 'Equals'].forEach(click);
+  expect(readout()).toHaveTextContent(/^0\.5$/);
+  first.unmount();
+
+  const second = render(<App />);
+  click('Scientific');
+  expect(screen.getByRole('button', { name: 'Degrees' })).toHaveAttribute('aria-pressed', 'true');
+  click('Recall result 0.5 for sin(30) in degrees');
+  expect(readout()).toHaveTextContent(/^0\.5$/);
+  click('Clear history');
+  second.unmount();
+  render(<App />);
+  expect(screen.getByText('No calculations yet.')).toBeInTheDocument();
+});
+
+test('does not break setup when saved calculator data is malformed', () => {
+  window.localStorage.setItem('calcxg.settings.v1', '{bad');
+  render(<App />);
+  expect(readout()).toHaveTextContent(/^0$/);
+  expect(screen.getByText('No calculations yet.')).toBeInTheDocument();
+});

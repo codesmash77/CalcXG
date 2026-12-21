@@ -1,6 +1,9 @@
-FROM node:15.13-alpine
-WORKDIR /CALCXG
-ENV PATH="./node_modules/.bin:$PATH"
+FROM node:24-alpine AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
 COPY . .
 RUN npm run build
-CMD ["npm","start"]
+
+FROM nginx:alpine
+COPY --from=build /app/build/ /usr/share/nginx/html/

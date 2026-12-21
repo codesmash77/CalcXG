@@ -1,0 +1,80 @@
+import { expect, test } from 'vitest';
+import { calculate, calculatorReducer, initialState } from './calculator';
+
+const press = (state, value) => calculatorReducer(state, { type: 'input', value });
+const type = (expression, state = initialState) => [...expression].reduce(press, state);
+const action = (state, type, value) => calculatorReducer(state, { type, value });
+
+test('operator precedence and scientific functions produce real results', () => {
+  expect(calculate('(2+3)*4^2')).toBe('80');
+  expect(calculate('sqrt(81)+cos(pi)')).toBe('8');
+  expect(calculate('log10(1000)')).toBe('3');
+  expect(calculate('0.1+0.2')).toBe('0.3');
+});
+
+test('rejects unrestricted Math.js constructs and non-finite results', () => {
+  expect(() => calculate('x=1')).toThrow('listed functions');
+  expect(() => calculate('2;3')).toThrow('listed functions');
+  expect(() => calculate('[1,2]')).toThrow('listed functions');
+  expect(() => calculate('sum(1,2)')).toThrow('listed functions');
+  expect(() => calculate('1/0')).toThrow('finite real');
+  expect(() => calculate('sqrt(-1)')).toThrow('finite real');
+  expect(() => calculate('('.repeat(161))).toThrow('160');
+});
+
+test('keeps evaluated results editable, supports chaining and starts fresh on digits', () => {
+  const result = action(type('11+1'), 'evaluate');
+  expect(result.expression).toBe('12');
+  expect(action(result, 'backspace').expression).toBe('1');
+  expect(action(type('*2', result), 'evaluate').expression).toBe('24');
+  expect(type('7', result).expression).toBe('7');
+  expect(action(result, 'evaluate').history).toHaveLength(1);
+});
+
+test('changes the last operand sign in place and undoes it', () => {
+  const value = type('2+3');
+  const flipped = action(value, 'sign');
+  expect(flipped.expression).toBe('2+-3');
+  expect(action(flipped, 'sign').expression).toBe(value.expression);
+  expect(action(flipped, 'evaluate').expression).toBe('-1');
+  expect(action(type('2*(3+4)'), 'sign').expression).toBe('2*-(3+4)');
+});
+
+test('percent divides the last operand by 100 without contextual percentage assumptions', () => {
+  expect(action(action(type('20*5'), 'percent'), 'evaluate').expression).toBe('1');
+  expect(action(action(type('50+10'), 'percent'), 'evaluate').expression).toBe('50.1');
+  expect(action(initialState, 'percent').error).toMatch(/enter a number/i);
+});
+
+test('an invalid expression stays editable; clearing does not erase history', () => {
+  const invalid = action(type('1+'), 'evaluate');
+  expect(invalid.expression).toBe('1+');
+  expect(invalid.error).toBeTruthy();
+  const repaired = action(press(invalid, '2'), 'evaluate');
+  expect(repaired.expression).toBe('3');
+  expect(repaired.error).toBe('');
+  expect(action(repaired, 'clear').history).toEqual([{ expression: '1+2', result: '3', angle: 'RAD' }]);
+});
+
+test('supports radians and degrees without treating undefined tangents as finite', () => {
+  expect(calculate('sin(30)', 'DEG')).toBe('0.5');
+  expect(calculate('sin(pi/2)', 'RAD')).toBe('1');
+  expect(calculate('sin(180)', 'DEG')).toBe('0');
+  expect(calculate('cos(180)', 'DEG')).toBe('-1');
+  expect(() => calculate('tan(90)', 'DEG')).toThrow('finite real');
+  expect(() => calculate('tan(pi/2)', 'RAD')).toThrow('finite real');
+  expect(() => calculate('tan(101*pi/2)', 'RAD')).toThrow('finite real');
+  expect(Number(calculate('sin(1e-14)', 'DEG'))).toBeGreaterThan(0);
+  expect(Number(calculate('tan(90-1e-14)', 'DEG'))).toBeGreaterThan(1e14);
+});
+
+test('uses unambiguous multiplication around numbers, constants, functions, and groups', () => {
+  const input = ['2', 'e', '+', '2'].reduce(press, initialState);
+  expect(input.expression).toBe('2*e+2');
+  expect(Number(action(input, 'evaluate').expression)).toBeCloseTo(2 * Math.E + 2);
+  const withPi = ['2', 'pi'].reduce(press, initialState);
+  expect(action(withPi, 'sign').expression).toBe('2*-pi');
+  expect(action(action(type('2(3)'), 'sign'), 'evaluate').expression).toBe('-6');
+  const withRoot = ['2', 'sqrt(', '4', ')'].reduce(press, initialState);
+  expect(action(withRoot, 'evaluate').expression).toBe('4');
+});
