@@ -79,3 +79,17 @@ test('ignores oversized saved history before JSON parsing', () => {
   expect(screen.getByRole('button', { name: 'Radians' })).toHaveAttribute('aria-pressed', 'true');
   expect(screen.getByText('No calculations yet.')).toBeInTheDocument();
 });
+
+test('offers first-use help without blocking the keypad and remembers Skip', () => {
+  const app = render(<App />);
+  expect(screen.getByRole('complementary', { name: 'First-use tip' })).toBeInTheDocument();
+  ['2','Add','3','Equals'].forEach(click);
+  expect(readout()).toHaveTextContent('5');
+  click('Skip');
+  expect(screen.queryByRole('complementary', { name: 'First-use tip' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Help' })).toHaveFocus();
+  app.unmount();
+  render(<App />);
+  expect(screen.queryByRole('complementary', { name: 'First-use tip' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /Recall result 5/ })).toBeInTheDocument();
+});

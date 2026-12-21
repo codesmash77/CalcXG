@@ -16,6 +16,13 @@ const scientific = [
   ['ln', 'Natural logarithm', 'input', 'log('], ['log₁₀', 'Base ten logarithm', 'input', 'log10('], ['|x|', 'Absolute value', 'input', 'abs('], ['e', 'Euler’s number', 'input', 'e'],
 ];
 
+const guideKey = 'calcxg.guide.v1';
+
+function showFirstUseHint() {
+  try { return window.localStorage.getItem(guideKey) !== 'seen'; }
+  catch { return true; }
+}
+
 const display = value => value.replace(/\*/g, '×').replace(/\//g, '÷').replace(/-/g, '−');
 
 function keyAction(event) {
@@ -49,13 +56,30 @@ function KeyGrid({ keys, label, dispatch }) {
 function App() {
   const [state, dispatch] = useReducer(calculatorReducer, undefined, restoreCalculator);
   const [scientificMode, setScientificMode] = useState(false);
+  const [showHint, setShowHint] = useState(showFirstUseHint);
   const readout = useRef(null);
+  const helpButton = useRef(null);
+  const helpDialog = useRef(null);
+
+  function dismissHint(focusHelp = false) {
+    setShowHint(false);
+    try { window.localStorage.setItem(guideKey, 'seen'); } catch { /* Still dismissed for this visit. */ }
+    if (focusHelp) helpButton.current?.focus();
+  }
+
+  function openGuide() {
+    const dialog = helpDialog.current;
+    if (!dialog || dialog.open) return;
+    dialog.showModal();
+    dismissHint();
+  }
   const { expression, error, isResult, history, angle } = state;
 
   useEffect(() => saveCalculator(history, angle), [history, angle]);
 
   useEffect(() => {
     function handleKey(event) {
+      if (helpDialog.current?.open) return;
       const action = keyAction(event);
       if (action) {
         event.preventDefault();
@@ -80,7 +104,10 @@ function App() {
               <h1 id="calculator-title">Calc<span>XG</span></h1>
             </div>
           </div>
-          <a className="history-jump" href="#calculator-history">History <span aria-hidden="true">↓</span></a>
+          <div className="calculator-links">
+            <button type="button" ref={helpButton} className="guide-trigger" aria-haspopup="dialog" onClick={openGuide}>Help</button>
+            <a className="history-jump" href="#calculator-history">History <span aria-hidden="true">↓</span></a>
+          </div>
         </header>
         <div className="calculator-display">
           <div className="readout-label"><span>Expression</span><span>{scientificMode ? angle : 'BASIC'}</span></div>
@@ -91,6 +118,15 @@ function App() {
             {error || (isResult ? <span className="sr-only">Result: {display(expression)}</span> : null)}
           </p>
         </div>
+        {showHint && (
+          <aside className="calculator-hint" aria-label="First-use tip">
+            <p>New to CalcXG? Try the quick guide or start calculating.</p>
+            <div>
+              <button type="button" onClick={openGuide} aria-haspopup="dialog">Quick guide</button>
+              <button type="button" onClick={() => dismissHint(true)}>Skip</button>
+            </div>
+          </aside>
+        )}
         <div className="calculator-controls">
           <div className="segmented" role="group" aria-label="Keypad mode">
             <button type="button" aria-pressed={!scientificMode} onClick={() => setScientificMode(false)}>Basic</button>
@@ -137,6 +173,23 @@ function App() {
           </ol>
         ) : <p>No calculations yet.</p>}
       </section>
+      <dialog className="calculator-guide" ref={helpDialog} aria-labelledby="calcxg-guide-title"
+        onClose={() => helpButton.current?.focus({ preventScroll: true })}>
+        <div className="calculator-guide-heading">
+          <div>
+            <p className="calculator-eyebrow">Quick guide</p>
+            <h2 id="calcxg-guide-title">Using CalcXG</h2>
+          </div>
+          <button type="button" className="guide-trigger" autoFocus onClick={() => helpDialog.current?.close()}>Close</button>
+        </div>
+        <dl>
+          <div><dt>Enter and edit</dt><dd>Tap the keypad or type numbers and operators. <kbd>Enter</kbd> or <kbd>=</kbd> solves, <kbd>Backspace</kbd> removes the last entry, and <kbd>Esc</kbd> or <strong>AC</strong> clears the display. <strong>±</strong> changes the sign; <strong>%</strong> divides by 100.</dd></div>
+          <div><dt>Scientific mode</dt><dd>Switch to <strong>Scientific</strong> for parentheses, powers, roots, logs, absolute value, sine, cosine, tangent, π and e. Close the parenthesis after entering a function’s value.</dd></div>
+          <div><dt>Degrees or radians</dt><dd>Choose <strong>DEG</strong> for degrees or <strong>RAD</strong> for radians. In DEG, try <code>sin(30)</code> to get <code>0.5</code>.</dd></div>
+          <div><dt>Recall a calculation</dt><dd>Tap a row in <strong>History</strong> to reuse its result. History stays in this browser. <strong>Clear history</strong> removes the saved list; AC does not.</dd></div>
+          <div><dt>Install and use offline</dt><dd>Use your browser’s Install or Add to Home Screen option if offered. Once the first online visit finishes loading, CalcXG can work offline in supported browsers.</dd></div>
+        </dl>
+      </dialog>
     </main>
   );
 }
