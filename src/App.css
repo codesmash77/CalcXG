@@ -32,6 +32,19 @@ body { margin: 0; }
   gap: .45rem;
   margin-bottom: .85rem;
 }
+/* Shared product mark: the same vector that is used by the tab and portfolio. */
+.calculator-brand {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  min-width: 0;
+}
+.calculator-mark {
+  flex: 0 0 auto;
+  display: block;
+  width: clamp(2.35rem, 8vw, 2.75rem);
+  height: auto;
+}
 .calculator-header h1, .calculator-history h2 { margin: 0; font-weight: 750; }
 .calculator-header h1 { font-size: 1.85rem; letter-spacing: -.04em; }
 .calculator-header h1 span { color: #6efbc7; }
