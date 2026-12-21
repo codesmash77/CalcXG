@@ -9,13 +9,12 @@ export default defineConfig(({ mode }) => ({
       VitePWA({
         // Keep serving the existing public/manifest.json and service worker URL.
         manifest: false,
+        strategies: 'injectManifest',
+        srcDir: 'src',
         filename: 'service-worker.js',
-        registerType: 'prompt',
-        workbox: {
-          clientsClaim: true,
-          cleanupOutdatedCaches: true,
+        registerType: 'autoUpdate',
+        injectManifest: {
           globPatterns: ['**/*.{js,css,html,ico,png,json,svg,webmanifest}'],
-          navigateFallback: 'index.html',
         },
       }),
     ]),

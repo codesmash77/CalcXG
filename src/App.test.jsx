@@ -69,3 +69,13 @@ test('does not break setup when saved calculator data is malformed', () => {
   expect(readout()).toHaveTextContent(/^0$/);
   expect(screen.getByText('No calculations yet.')).toBeInTheDocument();
 });
+
+test('ignores oversized saved history before JSON parsing', () => {
+  window.localStorage.setItem('calcxg.settings.v1', JSON.stringify({
+    version: 1, angle: 'DEG', history: [{ expression: 'x'.repeat(9000), result: '2', angle: 'DEG' }],
+  }));
+  render(<App />);
+  click('Scientific');
+  expect(screen.getByRole('button', { name: 'Radians' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByText('No calculations yet.')).toBeInTheDocument();
+});

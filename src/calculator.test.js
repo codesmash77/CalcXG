@@ -78,3 +78,12 @@ test('uses unambiguous multiplication around numbers, constants, functions, and 
   const withRoot = ['2', 'sqrt(', '4', ')'].reduce(press, initialState);
   expect(action(withRoot, 'evaluate').expression).toBe('4');
 });
+
+test('handles nested operators, implicit multiplication and extreme finite numbers without an evaluator', () => {
+  expect(calculate('-2^2 + 4^-2')).toBe('-3.9375');
+  expect(calculate('2(3+4)')).toBe('14');
+  expect(calculate('1/2pi')).toBe('1.5707963267949');
+  expect(calculate('1e-309*2')).toBe('2e-309');
+  expect(calculate('('.repeat(78) + '2' + ')'.repeat(78))).toBe('2');
+  expect(() => calculate(null)).toThrow('160');
+});

@@ -1,21 +1,45 @@
-import { format, parse } from 'mathjs/number';
+import { create, format, parseDependencies } from 'mathjs/number';
 
+const { parse } = create(parseDependencies);
 const maximumLength = 160;
-const functions = new Set(['sqrt', 'sin', 'cos', 'tan', 'log', 'log10', 'abs', 'exp']);
-const constants = new Set(['pi', 'e']);
-const operators = new Set(['add', 'subtract', 'multiply', 'divide', 'pow', 'unaryPlus', 'unaryMinus']);
+const maximumNodes = maximumLength * 2;
+const grammar = /^[0-9a-z.+*/^()\s-]+$/;
+const syntaxError = 'Use numbers, arithmetic, and the listed functions.';
+const constants = new Map([['pi', Math.PI], ['e', Math.E]]);
+const binary = new Map([
+  ['add', (a, b) => a + b], ['subtract', (a, b) => a - b],
+  ['multiply', (a, b) => a * b], ['divide', (a, b) => a / b],
+  ['pow', Math.pow],
+]);
+const scalarFunctions = new Map([
+  ['sqrt', Math.sqrt], ['sin', Math.sin], ['cos', Math.cos],
+  ['tan', Math.tan], ['log', Math.log], ['log10', Math.log10],
+  ['abs', Math.abs], ['exp', Math.exp],
+]);
 
-function permitted(node) {
-  if (node.isConstantNode) return typeof node.value === 'number' && Number.isFinite(node.value);
-  if (node.isParenthesisNode) return permitted(node.content);
-  if (node.isSymbolNode) return constants.has(node.name);
-  if (node.isOperatorNode) return operators.has(node.fn) && node.args.every(permitted);
-  if (node.isFunctionNode) {
-    return node.fn.isSymbolNode && functions.has(node.fn.name) &&
-      node.args.length === 1 && permitted(node.args[0]);
+function execute(node, trig, budget) {
+  if (--budget.left < 0 || !node) throw new Error(syntaxError);
+  if (node.isConstantNode && typeof node.value === 'number' && Number.isFinite(node.value)) {
+    return node.value;
   }
-  return false;
+  if (node.isParenthesisNode) return execute(node.content, trig, budget);
+  if (node.isSymbolNode && constants.has(node.name)) return constants.get(node.name);
+  if (node.isOperatorNode) {
+    if (node.args.length === 1 && (node.fn === 'unaryPlus' || node.fn === 'unaryMinus')) {
+      const x = execute(node.args[0], trig, budget);
+      return node.fn === 'unaryMinus' ? -x : x;
+    }
+    if (node.args.length === 2 && binary.has(node.fn)) {
+      return binary.get(node.fn)(execute(node.args[0], trig, budget), execute(node.args[1], trig, budget));
+    }
+  }
+  if (node.isFunctionNode && node.fn.isSymbolNode && node.args.length === 1 && scalarFunctions.has(node.fn.name)) {
+    const op = Object.hasOwn(trig, node.fn.name) ? trig[node.fn.name] : scalarFunctions.get(node.fn.name);
+    return op(execute(node.args[0], trig, budget));
+  }
+  throw new Error(syntaxError);
 }
+
 
 function trigScope(angle) {
   if (angle !== 'DEG') return {
@@ -47,22 +71,18 @@ function trigScope(angle) {
 }
 
 export function calculate(expression, angle = 'RAD') {
-  if (!expression || expression.length > maximumLength) {
+  if (typeof expression !== 'string' || !expression || expression.length > maximumLength) {
     throw new Error('Enter a calculation of up to 160 characters.');
   }
+  if (!grammar.test(expression)) throw new Error(syntaxError);
   let tree;
   try {
     tree = parse(expression);
   } catch {
     throw new Error('Check the expression and close any open parentheses.');
   }
-  if (!permitted(tree)) throw new Error('Use numbers, arithmetic, and the listed functions.');
-  let value;
-  try {
-    value = tree.evaluate(trigScope(angle));
-  } catch {
-    throw new Error('That calculation could not be completed.');
-  }
+  // Walk only the permitted numeric AST; no Math.js compiler or evaluate scope.
+  const value = execute(tree, trigScope(angle), { left: maximumNodes });
   if (typeof value !== 'number' || !Number.isFinite(value)) {
     throw new Error('That calculation has no finite real result.');
   }

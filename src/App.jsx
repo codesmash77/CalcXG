@@ -74,7 +74,7 @@ function App() {
       <section className="calculator" aria-labelledby="calculator-title">
         <header className="calculator-header">
           <div className="calculator-brand">
-            <img className="calculator-mark" src={import.meta.env.BASE_URL + 'calcxg-mark-v2.svg'} width="44" height="44" alt="" />
+            <img className="calculator-mark" src={import.meta.env.BASE_URL + 'calcxg-mark-v3.svg'} width="44" height="44" alt="" />
             <div>
               <p className="calculator-eyebrow">Precision console</p>
               <h1 id="calculator-title">Calc<span>XG</span></h1>

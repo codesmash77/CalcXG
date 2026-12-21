@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-labelledby="logo">
-  <title id="logo">CalcXG — split-color instrument X</title>
-  <path d="M8 2h41l13 13v41l-6 6H15L2 49V8z" fill="#191b27" stroke="#65657d" stroke-width="2"/>
-  <path d="M16 17h10l22 30H38z" fill="#ab91ff"/>
-  <path d="M38 17h10L26 47H16z" fill="#c7fb86"/>
-  <path d="M11 11h15M53 53H38" fill="none" stroke="#85849f" stroke-width="2" stroke-linecap="round" opacity=".8"/>
-</svg>

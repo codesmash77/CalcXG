@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs><linearGradient id="obsidian" x2=".82" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#19171e"/><stop offset="1" stop-color="#09090b"/></linearGradient></defs>
+  <path fill="url(#obsidian)" stroke="#3b333b" stroke-width="1.5" d="M11 1h42l10 10v42l-10 10H11L1 53V11Z"/>
+  <path fill="#f0ebe1" d="M41 10C26 9 13 20 13 34c0 7 3 13 8 17l5-7c-4-5-5-11-2-17 3-8 10-13 17-17Zm-12 37-5 7c11 5 23 1 30-8-8 4-17 5-25 1Z"/>
+  <path fill="#dd4856" d="m47 16 6-7-2 11-7 3Z"/>
+  <path fill="#c6beb9" d="M34 32h4v5h-4zm8 0h4v5h-4zm8 0h4v5h-4z"/>
+</svg>
