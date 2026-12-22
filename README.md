@@ -34,3 +34,5 @@ Use Node 24 LTS. Vite writes the production app to `build/`, the Netlify publish
 
 Tests cover evaluator behavior, editing after a result, error recovery, keypad and keyboard interaction, history recall and clearing, persistence, and both angle modes.
 
+
+On touch screens, swipe an unfinished expression left or right to remove its last entry. Taps, vertical page swipes, pinch zoom and finished-result selection/copy keep their native behavior. The regular Backspace key remains available.

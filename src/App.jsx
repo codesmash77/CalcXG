@@ -59,6 +59,7 @@ function App() {
   const [scientificMode, setScientificMode] = useState(false);
   const [showHint, setShowHint] = useState(showFirstUseHint);
   const readout = useRef(null);
+  const swipe = useRef(null);
   const helpButton = useRef(null);
   const helpDialog = useRef(null);
 
@@ -86,6 +87,27 @@ function App() {
       throw Error('History could not be verified as saved. Resolve the saved-history warning before updating.');
   };
   const suffix = continuedSuffix(state);
+  const canSwipeEdit = Boolean(expression && !isResult);
+  function startReadoutSwipe(event) {
+    if (event.pointerType !== 'touch') return;
+    if (!event.isPrimary || !canSwipeEdit) { swipe.current = null; return; }
+    swipe.current = { id: event.pointerId, x: event.clientX, y: event.clientY, vertical: false };
+  }
+  function moveReadoutSwipe(event) {
+    const g=swipe.current;
+    if (!g || event.pointerId !== g.id) return;
+    const dx=Math.abs(event.clientX-g.x),dy=Math.abs(event.clientY-g.y);
+    if (dy>10&&dy>dx) g.vertical=true;
+  }
+  function finishReadoutSwipe(event) {
+    const g=swipe.current;swipe.current=null;
+    if (!g || event.pointerType !== 'touch' || event.pointerId !== g.id || !canSwipeEdit || g.vertical) return;
+    const dx=Math.abs(event.clientX-g.x),dy=Math.abs(event.clientY-g.y);
+    const selection=window.getSelection();
+    if (selection&&!selection.isCollapsed&&(readout.current?.contains(selection.anchorNode)||readout.current?.contains(selection.focusNode))) return;
+    if (dx>=42&&dx>=dy*1.6) dispatch({type:'backspace'});
+  }
+
 
   const [copyStatus, setCopyStatus] = useState(null);
 
@@ -146,9 +168,12 @@ function App() {
         {historyIssue&&<aside className="calculator-hint" aria-label="History warning"><p role="alert">{historyIssue}</p><button type="button" onClick={()=>{if(window.confirm('Reload saved history and discard any unsaved calculation in this tab?'))window.location.reload();}}>Reload saved history</button></aside>}
         <div className="calculator-display">
           <div className="readout-label"><span>Expression</span><span>{scientificMode ? angle : 'BASIC'}</span></div>
-          <div className="calculator-readout" data-testid="calculator-readout" role="group" aria-label="Calculator display" ref={readout} tabIndex={-1}>
+          <div className={'calculator-readout'+(canSwipeEdit?' calculator-readout--editing':'')} data-testid="calculator-readout" role="group" aria-label="Calculator display" ref={readout} tabIndex={-1}
+            onPointerDown={startReadoutSwipe} onPointerMove={moveReadoutSwipe} onPointerUp={finishReadoutSwipe} onPointerCancel={()=>{swipe.current=null;}}>
+
             {display(suffix ? 'Ans' + suffix : expression || '0')}
           </div>
+          {canSwipeEdit&&<p className="calculator-swipe-hint">Swipe the expression left or right to delete the last entry.</p>}
           <p className="calculator-error" role="status" aria-live="polite">
             {error || (isResult && copyStatus?.expression === expression ? copyStatus.message : null) || (isResult ? <span className="sr-only">Result: {display(expression)}</span> : null)}
           </p>
@@ -222,7 +247,7 @@ function App() {
           <button type="button" className="guide-trigger" autoFocus onClick={() => helpDialog.current?.close()}>Close</button>
         </div>
         <dl>
-          <div><dt>Enter and edit</dt><dd>Tap the keypad or type numbers and operators. <kbd>Enter</kbd> or <kbd>=</kbd> solves, <kbd>Backspace</kbd> removes the last entry, and <kbd>Esc</kbd> or <strong>AC</strong> clears the display. <strong>±</strong> changes the sign; <strong>%</strong> divides by 100.</dd></div>
+          <div><dt>Enter and edit</dt><dd>Tap the keypad or type numbers and operators. <kbd>Enter</kbd> or <kbd>=</kbd> solves, <kbd>Backspace</kbd> removes the last entry (or swipe across an unfinished expression on a touch screen), and <kbd>Esc</kbd> or <strong>AC</strong> clears the display. <strong>±</strong> changes the sign; <strong>%</strong> divides by 100.</dd></div>
           <div><dt>Scientific mode</dt><dd>Switch to <strong>Scientific</strong> for parentheses, powers, roots, logs, absolute value, sine, cosine, tangent, π and e. Close the parenthesis after entering a function’s value.</dd></div>
           <div><dt>Degrees or radians</dt><dd>Choose <strong>DEG</strong> for degrees or <strong>RAD</strong> for radians. In DEG, try <code>sin(30)</code> to get <code>0.5</code>.</dd></div>
           <div><dt>Recall a calculation</dt><dd>Tap a row in <strong>History</strong> to reuse its result. History stays in this browser. <strong>Clear history</strong> removes the saved list; AC does not.</dd></div>
