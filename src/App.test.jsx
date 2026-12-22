@@ -93,3 +93,15 @@ test('offers first-use help without blocking the keypad and remembers Skip', () 
   expect(screen.queryByRole('complementary', { name: 'First-use tip' })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: /Recall result 5/ })).toBeInTheDocument();
 });
+
+test('keypad and keyboard protect invalid repeated operators and incomplete history',()=>{
+ render(<App/>);
+ ['6','6','Divide','Multiply','Subtract','Divide'].forEach(click);
+ expect(readout()).toHaveTextContent(/^66÷$/);
+ click('Equals');expect(screen.getByRole('status')).toHaveTextContent(/check the expression/i);
+ expect(screen.getByText('No calculations yet.')).toBeInTheDocument();
+ ['2','Enter'].forEach(key);expect(readout()).toHaveTextContent(/^33$/);
+ key('Escape');['6','*','-','2','Enter'].forEach(key);expect(readout()).toHaveTextContent(/^−12$/);
+ key('Escape');['1','.','5','.'].forEach(key);expect(readout()).toHaveTextContent(/^1\.5$/);
+ key('Escape');['1','E','-','2','Enter'].forEach(key);expect(readout()).toHaveTextContent(/^0\.01$/);
+});

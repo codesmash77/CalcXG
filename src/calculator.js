@@ -95,6 +95,28 @@ function trigScope(angle) {
   };
 }
 
+function expressionTree(expression) {
+ if(typeof expression!=='string'||!expression||expression.length>maximumLength)throw Error('Enter a calculation of up to 160 characters.');
+ if(!grammar.test(expression))throw Error(syntaxError);
+ const compact=expression.replace(/\s/g,'').replace(/(?:\d+(?:\.\d*)?|\.\d+)e[+-]?\d+/g,'N');
+ if(/[+*/^\-][+*/^]/.test(compact)||/[+*/^\-]--/.test(compact)||/\(\)|\d*\.\d*\./.test(compact))throw Error('Check the operators, decimal points and parentheses.');
+ try{return parse(expression)}catch{throw Error('Check the expression and close any open parentheses.');}
+}
+export function isStoredExpression(expression){
+  if(typeof expression!=='string'||!expression||expression.length>maximumLength)return false;
+  try{
+    const tree=expressionTree(expression.replace(/^Ans(?=[+*/^-])/,'ans'));let left=maximumNodes;
+    const allowed=node=>{
+      if(--left<0||!node)return false;
+      if(node.isConstantNode)return typeof node.value==='number'&&Number.isFinite(node.value);
+      if(node.isSymbolNode)return constants.has(node.name)||(node.name==='ans'&&/^Ans(?=[+*/^-])/.test(expression));
+      if(node.isParenthesisNode)return allowed(node.content);
+      if(node.isOperatorNode)return (node.args.length===1&&['unaryPlus','unaryMinus'].includes(node.fn)||node.args.length===2&&binary.has(node.fn))&&node.args.every(allowed);
+      return Boolean(node.isFunctionNode&&node.fn.isSymbolNode&&node.args.length===1&&scalarFunctions.has(node.fn.name)&&node.args.every(allowed));
+    };
+    return allowed(tree);
+  }catch{return false;}
+}
 function evaluateNumber(expression, angle, answer) {
   if (typeof expression !== 'string' || !expression || expression.length > maximumLength) {
     throw new Error('Enter a calculation of up to 160 characters.');
@@ -105,12 +127,7 @@ function evaluateNumber(expression, angle, answer) {
     if (value === 0 && /[1-9]/.test(literal.split(/e/i)[0])) throw new Error(underflowError);
     if (/^\d+(?:\.0*)?(?:e[+-]?0+)?$/i.test(literal) && !Number.isSafeInteger(value)) throw new Error(precisionError);
   }
-  let tree;
-  try {
-    tree = parse(expression);
-  } catch {
-    throw new Error('Check the expression and close any open parentheses.');
-  }
+  const tree=expressionTree(expression);
   // Walk only the permitted numeric AST; no Math.js compiler or evaluate scope.
   const value = execute(tree, trigScope(angle), { left: maximumNodes, answer });
   if (typeof value !== 'number' || !Number.isFinite(value)) {
@@ -133,6 +150,59 @@ export const historyLimit = 12;
 export const initialState = { expression: '', error: '', isResult: false, angle: 'RAD', history: [] };
 const unaryPosition = prefix => !prefix || /[+*/^(-]$/.test(prefix);
 const binaryOperator = /^[+*/^-]$/;
+const numericEnd=/(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/;
+const incompleteExponent=/(?:\d+(?:\.\d*)?|\.\d+)e[+-]?$/;
+const atomEnd=/(?:[0-9.]|pi|e|\))$/;
+const partialFunction=/[a-z0-9]+$/;
+function completeAtom(base){if(/(?:sqrt|sin|cos|tan|log10|log|abs|exp)$/.test(base))return false;return atomEnd.test(base)&&!incompleteExponent.test(base)&&!/(?:^|[+*/^(-])\.$/.test(base);}
+function openCount(base){return [...base].reduce((n,c)=>n+(c==='('?1:c===')'?-1:0),0);}
+function trailingUnaryMinus(base){return base.endsWith('-')&&unaryPosition(base.slice(0,-1));}
+function inputEdit(base,value){
+  // Keyboard E is explicit scientific notation; the labelled Euler key is
+  // still the mathematical constant e and uses multiplication.
+  if(value==='E'){
+    if(!numericEnd.test(base)||/e[+-]?\d+$/i.test(base)||!completeAtom(base))return {error:'Enter a number before its scientific exponent.'};
+    return {next:base+'e'};
+  }
+  if(incompleteExponent.test(base)){
+    if(/^\d$/.test(value))return {next:base+value};
+    if(/^[+-]$/.test(value))return {next:base.replace(/[+-]$/,'')+value};
+    return {error:'Enter the exponent digits first.'};
+  }
+  if(value===')'){
+    if(openCount(base)<=0)return {error:'There is no open parenthesis to close.'};
+    if(!completeAtom(base))return {error:'Enter a value before closing the parenthesis.'};
+    return {next:base+value};
+  }
+  if(binaryOperator.test(value)){
+    if(!base||base.endsWith('('))return value==='-'?{next:base+value}:{error:'Enter a value before this operator.'};
+    if(trailingUnaryMinus(base)){
+      if(value==='-')return {error:'A negative sign is already entered.'};
+      const prefix=base.slice(0,-1);
+      if(binaryOperator.test(prefix.slice(-1))&&completeAtom(prefix.slice(0,-1)))return {next:prefix.slice(0,-1)+value};
+      return {error:'Enter a value after the negative sign.'};
+    }
+    if(binaryOperator.test(base.slice(-1)))return value==='-'?{next:base+value}:{next:base.slice(0,-1)+value};
+    if(!completeAtom(base))return {error:'Complete this value before adding an operator.'};
+    return {next:base+value};
+  }
+  // Backspacing into a function name leaves it editable, not an accidental
+  // unknown symbol. The user may close it with '(' or backspace the name.
+  const suffix=base.match(partialFunction)?.[0];
+  if(suffix&&/[a-z]/.test(suffix)&&!completeAtom(base)&&!incompleteExponent.test(base)){
+    if(value==='('&&scalarFunctions.has(suffix))return {next:base+'('};
+    return {error:'Finish or erase the function name first.'};
+  }
+  if(value==='.'&&(/[0-9]*\.[0-9]*$/.test(base)||/e[+-]?\d+$/.test(base)))return {error:'This number already has a decimal or exponent.'};
+  const startsGroup=/^(?:\(|[a-z])/.test(value);
+  const startsNumber=/^[.0-9]$/.test(value);
+  const endsConstant=/pi$|(?:^|[+*/^(-])e$/.test(base);
+  const endsGroup=base.endsWith(')')||endsConstant;
+  const endsAtom=/[0-9.]$/.test(base)||endsGroup;
+  if(startsGroup&&!completeAtom(base)&&base.endsWith('.'))return {error:'Complete this decimal before adding a group.'};
+  const separator=(startsGroup&&endsAtom)||(startsNumber&&endsGroup)?'*':'';
+  return {next:base+separator+value};
+}
 
 export function continuedSuffix(state) {
   const answer = state.continued;
@@ -215,22 +285,14 @@ export function calculatorReducer(state, action) {
   }
   if (action.type === 'input') {
     const value = action.value;
-    if (!/^(?:[0-9.+*/^()-]|pi|e|(?:sqrt|sin|cos|tan|log|log10|abs|exp)\()$/.test(value)) {
+    if (!/^(?:[0-9.+*/^()-]|pi|e|E|(?:sqrt|sin|cos|tan|log|log10|abs|exp)\()$/.test(value)) {
       return state;
     }
     // An operator continues from the answer; a number or function starts fresh.
     const base = state.isResult && !binaryOperator.test(value) ? '' : expression;
-    if (value === '.' && /[0-9]*\.[0-9]*$/.test(base)) return state;
-    // Make keypad implicit multiplication explicit so "2" + "e" cannot turn
-    // into an exponent token if another digit follows. Formatted results can
-    // still contain ordinary scientific notation.
-    const startsGroup = /^(?:\(|[a-z])/.test(value);
-    const startsNumber = /^[.0-9]$/.test(value);
-    const endsConstant = /pi$|(?:^|[+*/^(-])e$/.test(base);
-    const endsGroup = base.endsWith(')') || endsConstant;
-    const endsAtom = /[0-9.]$/.test(base) || endsGroup;
-    const separator = (startsGroup && endsAtom) || (startsNumber && endsGroup) ? '*' : '';
-    return edit(base + separator + value, base && state.continued ? state.continued : undefined);
+    const applied=inputEdit(base,value);
+    if(applied.error)return {...state,error:applied.error};
+    return edit(applied.next,base&&state.continued?state.continued:undefined);
   }
   return state;
 }

@@ -153,3 +153,25 @@ test('shows plain decimal for ordinary magnitudes and scientific notation only a
   expect(result.history[0].precise).toBe(1e9/3);
   expect(action(type('*3', result), 'evaluate').expression).toBe('1000000000');
 });
+
+test('replaces repeated binary operators, keeps unary minus, rejects incomplete evaluation',()=>{
+ const screenshot=type('66/*-/');expect(screenshot.expression).toBe('66/');const failed=action(screenshot,'evaluate');expect(failed.error).toBeTruthy();expect(failed.history).toHaveLength(0);
+ expect(action(type('6*-2'),'evaluate').expression).toBe('-12');
+ expect(action(type('2^-3'),'evaluate').expression).toBe('0.125');
+ expect(action(type('2--3'),'evaluate').expression).toBe('5');
+ expect(type('2*--').expression).toBe('2*-');
+ expect(type('/').expression).toBe('');
+ expect(type('(-*').expression).toBe('(-');
+ expect(action(type('66/*-/2'),'evaluate').expression).toBe('33');
+});
+test('guards decimal points, unmatched closing groups and empty functions while retaining repair',()=>{
+ const d=type('1.2.');expect(d.expression).toBe('1.2');expect(d.error).toMatch(/decimal/);
+ expect(type('2)').expression).toBe('2');expect(type('()').expression).toBe('(');
+ const incomplete=['sqrt(',')'].reduce(press,initialState);expect(incomplete.expression).toBe('sqrt(');expect(action(incomplete,'evaluate').history).toHaveLength(0);
+ expect(action(type('4)',incomplete),'evaluate').expression).toBe('2');
+ expect(action(type('2(3+4)'),'evaluate').expression).toBe('14');
+ expect(action(type('1.5E-2'),'evaluate').expression).toBe('0.015');
+ expect(type('1E+-').expression).toBe('1e-');expect(type('1E*').expression).toBe('1e');
+ expect(()=>calculate('2++3')).toThrow();expect(()=>calculate('2***3')).toThrow();expect(()=>calculate('2.3.4')).toThrow();
+ expect(calculate('2e+3')).toBe('2000');
+});
