@@ -36,7 +36,7 @@ function keyAction(event) {
   if (key === 'Escape') return { type: 'clear' };
   if (key === 'Backspace') return { type: 'backspace' };
   if (key === '%') return { type: 'percent' };
-  if (/^[0-9.+*/^()-]$/.test(key)) return { type: 'input', value: key };
+  if (/^[0-9.+*/^()E-]$/.test(key)) return { type: 'input', value: key };
   return undefined;
 }
 

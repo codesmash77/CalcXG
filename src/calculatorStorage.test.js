@@ -21,3 +21,14 @@ test('migrates old scientific displays without losing verified chain precision',
 });
 
 test('stale history cannot overwrite newer saved state',()=>{const before=calculatorStorageToken();expect(saveCalculator([entry],'RAD',before.raw).ok).toBe(true);expect(saveCalculator([],'DEG',before.raw)).toEqual({ok:false,reason:'stale'});expect(restoreCalculator().history).toHaveLength(1);expect(restoreCalculator().angle).toBe('RAD');});
+
+test('excludes malformed or injected saved history, retains valid legacy Ans syntax',()=>{
+ saveCalculator([
+  {expression:'2++3',result:'5',angle:'RAD'},
+  {expression:'2+',result:'3',angle:'RAD'},
+  {expression:'foo(1)',result:'1',angle:'RAD'},
+  {expression:'Ans^2',result:'4',angle:'RAD'},
+  {expression:'2*-3',result:'-6',angle:'RAD'}
+ ],'RAD');
+ expect(restoreCalculator().history.map(x=>x.expression)).toEqual(['Ans^2','2*-3']);
+});
