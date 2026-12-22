@@ -5,6 +5,7 @@ const CACHE = PREFIX + "1";
 const SHELL = __CALC_SHELL__;
 const INTEGRITY = __CALC_INTEGRITY__;
 const assets = new Set(SHELL);
+const MAX_RETAINED_COHORTS=12,MAX_CLIENTS_PER_COHORT=1024,MAX_PATHS=2000;
 const appRoute=path=>path==='/'||path==='/index.html';
 const hasEntry=paths=>paths.some(p=>/^\/assets\/index-[\w-]+\.js$/.test(p));
 const VERSION=CACHE.slice(PREFIX.length), META='/__calcxg-transition-v1__';
@@ -18,7 +19,7 @@ async function readCohort(name){
   if(!response)return null;
   const raw=await response.text();if(raw.length>150000)throw Error('transition too large');
   const x=JSON.parse(raw);
-  if(!['pending','active'].includes(x?.phase)||typeof x.previous!=='string'||!x.previous.startsWith(PREFIX)||x.previous===name||!revision.test(x.previous.slice(PREFIX.length))||!Array.isArray(x.oldPaths)||!x.oldPaths.includes('/index.html')||!hasEntry(x.oldPaths)||x.oldPaths.some(p=>typeof p!=='string'||!p.startsWith('/')||p.length>512)||!Array.isArray(x.newClients)||x.newClients.some(id=>typeof id!=='string'||id.length>128))throw Error('invalid transition');
+  if(!['pending','active'].includes(x?.phase)||typeof x.previous!=='string'||!x.previous.startsWith(PREFIX)||x.previous===name||!revision.test(x.previous.slice(PREFIX.length))||!Array.isArray(x.oldPaths)||x.oldPaths.length>MAX_PATHS||new Set(x.oldPaths).size!==x.oldPaths.length||!x.oldPaths.includes('/index.html')||!hasEntry(x.oldPaths)||x.oldPaths.some(p=>typeof p!=='string'||!p.startsWith('/')||p.length>512)||!Array.isArray(x.newClients)||x.newClients.length>MAX_CLIENTS_PER_COHORT||new Set(x.newClients).size!==x.newClients.length||x.newClients.some(id=>typeof id!=='string'||id.length>128))throw Error('invalid transition');
   return x;
  }catch{return {phase:'invalid'};}
 }
@@ -30,19 +31,29 @@ async function loadTransition(){
 // client's version. Reading the prior marker afresh also covers an old worker
 // finishing a navigation classification immediately before activation.
 async function resolveLegacy(name,id,seen=new Set()){
- if(seen.has(name)||seen.size>=12||!(await caches.has(name)))return null;
+ if(seen.has(name)||seen.size>=MAX_RETAINED_COHORTS||!(await caches.has(name)))return null;
  seen.add(name);const cohort=await readCohort(name);
  if(!cohort)return name;
  if(cohort.phase!=='active')return null;
  if(cohort.newClients.includes(id))return name;
  return resolveLegacy(cohort.previous,id,seen);
 }
-async function chainValid(name,seen=new Set()){
- if(seen.has(name)||seen.size>=12||!(await caches.has(name)))return false;
- seen.add(name);const cohort=await readCohort(name);
- if(!cohort)return true;
- if(cohort.phase!=='active')return false;
- return chainValid(cohort.previous,seen);
+async function chainStatus(name,seen=new Set()){
+ if(seen.has(name)||!(await caches.has(name)))return 'retained';
+ if(seen.size>=MAX_RETAINED_COHORTS)return 'capacity';
+ seen.add(name);
+ const cache=await caches.open(name),cohort=await readCohort(name);
+ const html=await (await cache.match('/index.html'))?.text();
+ if(!html||html.length>256000||!html.includes('name="calcxg-build" content="'+name.slice(PREFIX.length)+'"'))return 'retained';
+ // The index must point at its own immutable compiled entry, and the exact
+ // referenced shell files must exist—not merely any JS from another build.
+ const refs=[...html.matchAll(/(?:src|href)="(\/assets\/[A-Za-z0-9_.-]+\.(?:js|css))"/g)].map(m=>m[1]);
+ if(!hasEntry(refs)||!(await Promise.all(refs.map(path=>cache.match(path)))).every(Boolean))return 'retained';
+ if(!cohort)return null;
+ if(cohort.phase!=='active'||!(await caches.has(cohort.previous)))return 'retained';
+ const predecessor=await caches.open(cohort.previous);
+ if(!(await Promise.all(cohort.oldPaths.map(path=>predecessor.match(path)))).every(Boolean))return 'retained';
+ return chainStatus(cohort.previous,seen);
 }
 async function saveTransition(value){
  const cache=await caches.open(CACHE);
@@ -63,7 +74,7 @@ async function markNewClient(id){
   const x=await loadTransition();
   if(!x||x.phase!=='active')return false;
   if(x.newClients.includes(id))return true;
-  if(x.newClients.length>=1024)return false;
+  if(x.newClients.length>=MAX_CLIENTS_PER_COHORT)return false;
   try{await saveTransition({...x,newClients:[...x.newClients,id]});return true;}catch{return false;}
  });
 }
@@ -89,17 +100,21 @@ async function installStatus(source,hint){
  const activeBuild=await activeWorkerBuild();
  if(!activeBuild)return {build:VERSION,canInstall:false,reason:'legacy',otherWindows:blockers};
  const previous=PREFIX+activeBuild;
- if(!previous||!prior.includes(previous)||!await chainValid(previous))return {build:VERSION,canInstall:false,reason:'retained',otherWindows:blockers};
- // One forced migration per naturally activated generation. A retained
- // cohort is already safe but a further force is not yet independently
- // verified; require natural activation instead of compounding transitions.
- if((await readCohort(previous))?.phase==='active')return {build:VERSION,canInstall:false,reason:'cohort-retained',otherWindows:blockers};
+ if(!previous||!prior.includes(previous))return {build:VERSION,canInstall:false,reason:'retained',otherWindows:blockers};
+ // Older compatible helpers already know the preflight protocol. A newer
+ // waiting worker can enable an explicit migration across several retained
+ // generations, but only from a verified document in the exact active cohort.
+ // Legacy Workbox remains unsupported; never infer ownership from a hint.
+ if(hint!==activeBuild)return {build:VERSION,canInstall:false,reason:'stale-window',otherWindows:blockers};
+ const chainProblem=await chainStatus(previous);
+ if(chainProblem)return {build:VERSION,canInstall:false,reason:chainProblem,otherWindows:blockers};
+ if(await resolveLegacy(previous,source.id)!==previous)return {build:VERSION,canInstall:false,reason:'stale-window',otherWindows:blockers};
  const old=await caches.open(previous),html=await (await old.match('/index.html'))?.text();
  if(!html||!html.includes('name="calcxg-build" content="'+previous.slice(PREFIX.length)+'"'))return {build:VERSION,canInstall:false,reason:'retained',otherWindows:blockers};
  const candidate=await caches.open(CACHE);
  if(!(await Promise.all(SHELL.map(p=>candidate.match(p)))).every(Boolean))return {build:VERSION,canInstall:false,reason:'incomplete',otherWindows:blockers};
  const oldPaths=(await old.keys()).map(r=>new URL(r.url).pathname).filter(p=>p!==META);
- if(!oldPaths.includes('/index.html')||!hasEntry(oldPaths))return {build:VERSION,canInstall:false,reason:'retained',otherWindows:blockers};
+ if(oldPaths.length>MAX_PATHS||new Set(oldPaths).size!==oldPaths.length||!oldPaths.includes('/index.html')||!hasEntry(oldPaths))return {build:VERSION,canInstall:false,reason:'retained',otherWindows:blockers};
  return {build:VERSION,canInstall:true,otherWindows:blockers,previous,oldPaths};
 }
 self.addEventListener('message',event=>{
@@ -151,7 +166,7 @@ self.addEventListener("install", event => event.waitUntil((async()=>{
 self.addEventListener("activate", event => event.waitUntil((async()=>{
  const previous=(await caches.keys()).filter(key=>key.startsWith(PREFIX)&&key!==CACHE);
  const x=await loadTransition();
- if(x?.phase==='pending'&&previous.includes(x.previous)){
+ if(x?.phase==='pending'&&previous.includes(x.previous)&&!await chainStatus(x.previous)){
   // Never delete an old shell on explicit activation. Any already-open or
   // racing document defaults to that old shell until a new navigation is
   // assigned the newly active generation.

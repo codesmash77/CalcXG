@@ -7,7 +7,9 @@ const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const valid=/^[a-f0-9]{12}$/;
 function blocked(reason){
  if(reason==='legacy')return 'This earlier offline cache must install the compatible updater normally once. Finish or copy your work, close all CalcXG windows, then reopen.';
- if(reason==='cohort-retained')return 'A previous Force update retains an older calculation session. Finish work and close every CalcXG window once before reopening.';
+ if(reason==='cohort-retained')return 'The waiting release uses the older updater. Check again when the compatible multi-generation update is available.';
+ if(reason==='capacity')return 'The verified offline generation limit was reached. Save current work and reopen CalcXG normally once to retire unused older caches.';
+ if(reason==='stale-window')return 'This window uses an older release. Open or reload a clean calculator window using the current release, then check again.';
  if(reason==='windows')return 'The current app window could not be safely identified. Check again from CalcXG.';
  return 'Safe Force update could not be verified. Finish or copy current work, close every CalcXG window, then reopen normally.';
 }
@@ -22,7 +24,7 @@ export function UpdateCenter({beforeReload,availableHint=false,triggerClass=''})
   const r=await navigator.serviceWorker.getRegistration('/');
   if(!r||r.waiting||r.installing||r.active?.state!=='activated'||await activeCalculatorBuild(r)!==target)return false;
   setWaiting(false);setForceReady(false);candidate.current=null;
-  status(prepared.current?'reload':'external',prepared.current?'Verified update active. Reload only this calculator window. Other open calculators keep their old view.':'A newer verified release is active. Finish or copy your calculation before reloading this window.');
+  status(prepared.current?'reload':'external',prepared.current?'Verified update active. Reload only this calculator window. Other open calculators keep their old view.':'A newer verified release is active. Reload this window when ready; any unfinished calculation is protected.');
   return true;
  }
  useEffect(()=>{
@@ -70,7 +72,7 @@ export function UpdateCenter({beforeReload,availableHint=false,triggerClass=''})
    const reply=await askCalc(next.worker,{type:'calcxg-update-preflight',activeBuild:release},18000);
    if(reply?.build!==next.build||!reply.canInstall)throw Error(blocked(reply?.reason));
    const finalExpected=await beforeReload?.();if(finalExpected!==expected)throw Error('Saved history changed. Check again.');
-   if(!confirm('Force update only this calculator window? Other open calculators keep their older view and current calculation, but cannot overwrite newer shared history. Save or copy unsaved results first. Proceed?'))return;
+   if(!confirm('Force update only this calculator window? There is no unfinished calculation here. Saved history stays on this device, and other windows keep their exact older views.'))return;
    if(!await reserveCalcGeneration(next.build,expected))throw Error('Could not safely reserve shared history writes. Copy results and use the normal update path.');
    prepared.current=true;forceTarget.current=next.build;status('activating','Verifying and activating the new calculator. Do not reload until confirmed.');
    const answer=await askCalc(next.worker,{type:'calcxg-install-update',revision:next.build,activeBuild:release,confirmed:true},22000);
@@ -89,7 +91,7 @@ export function UpdateCenter({beforeReload,availableHint=false,triggerClass=''})
    const r=await navigator.serviceWorker?.getRegistration('/');
    if(r?.waiting||r?.installing)throw Error('The update is waiting. Use Force if available, or close every window and reopen.');
    if(forceTarget.current&&await activeCalculatorBuild(r)!==forceTarget.current)throw Error('The new active version is unconfirmed. Check activation again.');
-   if(!confirm('Reload this calculator window? Saved history remains on this device. Any unfinished input will be discarded.'))return;
+   if(!confirm('Reload this calculator window? Saved history remains on this device.'))return;
    const url=new URL(location.href);url.searchParams.set('__calc_refresh',Array.from(crypto.getRandomValues(new Uint8Array(8)),x=>x.toString(16).padStart(2,'0')).join(''));location.replace(url.href);
   }catch(e){status(prepared.current?'unconfirmed':waiting?'waiting':'idle',e.message||'Save work before reloading.');}
   finally{stop();}
@@ -109,7 +111,7 @@ export function UpdateCenter({beforeReload,availableHint=false,triggerClass=''})
     {phase==='unconfirmed'&&prepared.current&&<button type="button" onClick={recheck} disabled={busy}>Check activation again</button>}
     {(phase==='reload'||phase==='external'||(!prepared.current&&!waiting&&!busy))&&<button type="button" onClick={reload} disabled={busy}>{phase==='reload'||phase==='external'?'Reload':'Reload current app'}</button>}
    </div>
-   <p className="safe-update-note">Keep all saved browser data. Compatible Force update preserves other open views and blocks older history writes. Older or retained cohorts require normal close-and-reopen installation.</p>
+   <p className="safe-update-note">Keep all saved browser data. Compatible Force updates preserve older windows and block stale history writes. Closing all windows is needed only for legacy caches or the verified generation limit.</p>
   </dialog>
  </>;
 }

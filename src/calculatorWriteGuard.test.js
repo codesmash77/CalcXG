@@ -25,3 +25,11 @@ test('reserve refuses a stale initiating history token',async()=>{
  expect(await reserveCalcGeneration(next,before)).toBe(false);
  expect(JSON.parse(localStorage.getItem(calcGenerationKey)).phase).toBe('active');
 });
+
+test('an older delayed adoption cannot overwrite a newer pending generation from a different predecessor',async()=>{
+ const previous=release==='bbbbbbbbbbbb'?'cccccccccccc':'bbbbbbbbbbbb';
+ localStorage.setItem(calcGenerationKey,JSON.stringify({phase:'pending',build:next,previous}));
+ expect(await adoptCalculatorBuild(release)).toBe(false);
+ expect(JSON.parse(localStorage.getItem(calcGenerationKey))).toEqual({phase:'pending',build:next,previous});
+ expect((await saveCalculatorProtected([sample],'RAD',calculatorStorageToken().raw)).reason).toBe('stale');
+});
