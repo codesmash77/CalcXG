@@ -1,4 +1,4 @@
-import {askCalc,activeCalculatorBuild} from './calculatorUpdateWorker';
+import {askCalc,activeCalculatorBuild,calcWorkerBuild} from './calculatorUpdateWorker';
 import {release,calcGenerationKey,canForceCalculator,reserveCalcGeneration,cancelCalcGeneration} from './calculatorWriteGuard';
 import {formatAnswer,formatLegacyAnswer} from './calculator';
 import {validLook} from './themes';
@@ -24,9 +24,16 @@ export function saveResume(snapshot){try{if(!snapshot)return false;sessionStorag
 export function consumeResume(){try{sessionStorage.removeItem(AUTO_RESUME_KEY)}catch{/* session storage unavailable */}}
 const visibleOnline=()=>document.visibilityState==='visible'&&navigator.onLine;
 async function getPublished(){try{const r=await fetch('/version.json',{cache:'no-store',credentials:'same-origin',redirect:'error'});if(!r.ok)return null;const v=await r.json();return validBuild.test(v?.build??'')?v.build:null}catch{return null}}
-async function exactActive(reg,target){
- return Boolean(reg&&!reg.waiting&&!reg.installing&&reg.active?.state==='activated'&&await activeCalculatorBuild(reg)===target);
+async function verifiedActivation(reg){
+ if(!reg||reg.waiting||reg.installing||reg.active?.state!=='activated')return null;
+ const active=await calcWorkerBuild(reg.active);if(!active)return null;
+ const controller=await calcWorkerBuild(navigator.serviceWorker.controller);
+ // A window which raced an already accepted activation may still be controlled
+ // by its immutable predecessor. Its next same-origin scoped navigation uses
+ // the verified activated registration; never initiate another Force from it.
+ return controller===active||controller===release?active:null;
 }
+async function exactActive(reg,target){return await verifiedActivation(reg)===target}
 async function reloadExact(target,reg,callbacks,transient=false){
  if(!visibleOnline()||!await exactActive(reg,target))return false;
  // Capture the very latest tab state immediately before navigation, not the
@@ -54,7 +61,7 @@ export async function tryAutomaticUpdate(callbacks){
   // A clean older document can automatically join the already verified new
   // active generation; an unfinished one remains pinned, never discarded.
   if(!reg.waiting&&!reg.installing){
-   const active=await activeCalculatorBuild(reg);
+   const active=await verifiedActivation(reg);
    if(active&&active!==release){
     try{await callbacks.before();return await reloadExact(active,reg,callbacks,false)}catch{return false}
    }
