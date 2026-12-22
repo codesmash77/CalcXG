@@ -20,34 +20,36 @@ export function encodeResume(target,value){
 export function readResume(target=release){
  try{const raw=sessionStorage.getItem(AUTO_RESUME_KEY);if(!raw||raw.length>4096)return null;const v=JSON.parse(raw);if(v?.version!==1||!validBuild.test(v.target??'')||!validBuild.test(target)||!Number.isFinite(v.created)||Date.now()-v.created<0||Date.now()-v.created>120000||!(/^[a-f0-9]{16}$/).test(v.nonce??'')||new URL(location.href).searchParams.get('__calc_refresh')!==v.nonce)return null;return encodeResume(target,v)}catch{return null}
 }
-export function saveResume(snapshot){try{if(!snapshot)return false;sessionStorage.setItem(AUTO_RESUME_KEY,JSON.stringify(snapshot));return true}catch{return false}}
+export function saveResume(snapshot){try{if(!snapshot){trace('prepare rejected first');return false;}sessionStorage.setItem(AUTO_RESUME_KEY,JSON.stringify(snapshot));return true}catch{return false}}
 export function consumeResume(){try{sessionStorage.removeItem(AUTO_RESUME_KEY)}catch{/* session storage unavailable */}}
 const visibleOnline=()=>document.visibilityState==='visible'&&navigator.onLine;
 async function getPublished(){try{const r=await fetch('/version.json',{cache:'no-store',credentials:'same-origin',redirect:'error'});if(!r.ok)return null;const v=await r.json();return validBuild.test(v?.build??'')?v.build:null}catch{return null}}
 async function verifiedActivation(reg){
- if(!reg||reg.waiting||reg.installing||reg.active?.state!=='activated')return null;
- const active=await calcWorkerBuild(reg.active);if(!active)return null;
+ if(!reg||reg.waiting||reg.installing||reg.active?.state!=='activated'){trace('no verified activation',reg?.active?.state);return null;}
+ const active=await calcWorkerBuild(reg.active);if(!active){trace('no active response');return null;}
  const controller=await calcWorkerBuild(navigator.serviceWorker.controller);
  // A window which raced an already accepted activation may still be controlled
  // by its immutable predecessor. Its next same-origin scoped navigation uses
  // the verified activated registration; never initiate another Force from it.
- return controller===active||controller===release?active:null;
+ trace('verified active/controller/release',active,controller,release);return controller===active||controller===release?active:null;
 }
 async function exactActive(reg,target){return await verifiedActivation(reg)===target}
+const trace=(...p)=>console.debug('[Calc auto QA]',...p);
 async function reloadExact(target,reg,callbacks,transient=false){
- if(!visibleOnline()||!await exactActive(reg,target))return false;
+ trace('reloadExact',target,transient);
+ if(!visibleOnline()||!await exactActive(reg,target)){trace('reload proof failed',target);return false;}
  // Capture the very latest tab state immediately before navigation, not the
  // initial preflight. An input begun during an accepted activation may be
  // restored exactly; unsaved local history/settings still block via app CAS.
  const snapshot=await callbacks.prepare(target,{allowTransient:transient});
- if(!snapshot)return false;
- if(!visibleOnline()||!await exactActive(reg,target))return false;
+ if(!snapshot){trace('prepare rejected first');return false;}
+ if(!visibleOnline()||!await exactActive(reg,target)){trace('reload proof failed',target);return false;}
  // Reacquire snapshot after asynchronous proof in case input/focus changed.
  const latest=await callbacks.prepare(target,{allowTransient:transient});
- if(!latest)return false;
+ if(!latest){trace('prepare rejected second');return false;}
  const nonce=Array.from(crypto.getRandomValues(new Uint8Array(8)),x=>x.toString(16).padStart(2,'0')).join('');
- if(!saveResume({...latest,nonce}))return false;
- const url=new URL(location.href);url.searchParams.set('__calc_refresh',nonce);location.replace(url.href);return true;
+ if(!saveResume({...latest,nonce})){trace('resume storage failed');return false;}
+ const url=new URL(location.href);url.searchParams.set('__calc_refresh',nonce);trace('navigating');location.replace(url.href);return true;
 }
 export async function tryAutomaticUpdate(callbacks){
  if(!visibleOnline()||!('serviceWorker'in navigator)||!navigator.serviceWorker.controller||!canForceCalculator()||!navigator.locks)return false;
@@ -56,14 +58,14 @@ export async function tryAutomaticUpdate(callbacks){
  return navigator.locks.request('calcxg-automatic-update-v1',{ifAvailable:true},async lock=>{
   if(!lock||!visibleOnline()||!callbacks.eligible())return false;
   let reg=await navigator.serviceWorker.getRegistration('/');if(!reg)return false;
-  const published=await getPublished();if(!published)return false;
+  const published=await getPublished();trace('published',published,release);if(!published)return false;
   const marker=epoch();
   // A clean older document can automatically join the already verified new
   // active generation; an unfinished one remains pinned, never discarded.
   if(!reg.waiting&&!reg.installing){
    const active=await verifiedActivation(reg);
    if(active&&active!==release){
-    try{await callbacks.before();return await reloadExact(active,reg,callbacks,false)}catch{return false}
+    try{await callbacks.before();trace('older clean state accepted');return await reloadExact(active,reg,callbacks,false)}catch(e){trace('older clean guard rejected',String(e?.message));return false}
    }
   }
   if(!callbacks.eligible()||published===release||marker?.phase==='pending')return false;
