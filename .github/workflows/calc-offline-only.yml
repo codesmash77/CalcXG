@@ -1,0 +1,17 @@
+name: Exact optional art offline
+on:
+  push:
+    branches: ['verify-calc-thirteen-20261222']
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci && npm run build
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright-core@1.66.1 @sparticuz/chromium@158.0.1
+      - run: OFFLINE_ONLY=1 VIEWPORT_WIDTH=390 BROWSER_PACKAGE="$PWD/package.json" node thirteen-themes-browser.cjs
