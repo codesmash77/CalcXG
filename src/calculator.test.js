@@ -87,3 +87,17 @@ test('handles nested operators, implicit multiplication and extreme finite numbe
   expect(calculate('('.repeat(78) + '2' + ')'.repeat(78))).toBe('2');
   expect(() => calculate(null)).toThrow('160');
 });
+
+test('rejects invalid intermediate terms even when the final IEEE value appears finite', () => {
+  for (const formula of ['1/(1/0)', 'sqrt(-1)^0', 'exp(1000)^0', 'tan(pi/2)^0', '1/(10^400)']) {
+    expect(() => calculate(formula)).toThrow('finite real');
+  }
+  expect(calculate('1/(10^300)')).toBe('1e-300');
+});
+
+test('exact radians quadrants agree with degrees without snapping nearby values', () => {
+  expect(calculate('cos(pi/2)')).toBe('0');
+  expect(calculate('sin(-pi)')).toBe('0');
+  expect(calculate('cos(2*pi)')).toBe('1');
+  expect(Number(calculate('cos(pi/2+1e-13)'))).not.toBe(0);
+});

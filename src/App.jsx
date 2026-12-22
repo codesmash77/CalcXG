@@ -75,6 +75,17 @@ function App() {
   }
   const { expression, error, isResult, history, angle } = state;
 
+  const [copyStatus, setCopyStatus] = useState(null);
+
+  async function copyResult() {
+    try {
+      await navigator.clipboard.writeText(expression);
+      setCopyStatus({ expression, message: 'Result copied.' });
+    } catch {
+      setCopyStatus({ expression, message: 'Could not copy. Select the result to copy it manually.' });
+    }
+  }
+
   useEffect(() => saveCalculator(history, angle), [history, angle]);
 
   useEffect(() => {
@@ -115,8 +126,11 @@ function App() {
             {display(expression || '0')}
           </div>
           <p className="calculator-error" role="status" aria-live="polite">
-            {error || (isResult ? <span className="sr-only">Result: {display(expression)}</span> : null)}
+            {error || (isResult && copyStatus?.expression === expression ? copyStatus.message : null) || (isResult ? <span className="sr-only">Result: {display(expression)}</span> : null)}
           </p>
+          {isResult && !error && (
+            <button type="button" className="guide-trigger result-copy" onClick={copyResult}>Copy result</button>
+          )}
         </div>
         {showHint && (
           <aside className="calculator-hint" aria-label="First-use tip">

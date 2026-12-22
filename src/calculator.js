@@ -17,6 +17,11 @@ const scalarFunctions = new Map([
   ['abs', Math.abs], ['exp', Math.exp],
 ]);
 
+function real(value) {
+  if (!Number.isFinite(value)) throw new Error('That calculation has no finite real result.');
+  return value;
+}
+
 function execute(node, trig, budget) {
   if (--budget.left < 0 || !node) throw new Error(syntaxError);
   if (node.isConstantNode && typeof node.value === 'number' && Number.isFinite(node.value)) {
@@ -30,26 +35,34 @@ function execute(node, trig, budget) {
       return node.fn === 'unaryMinus' ? -x : x;
     }
     if (node.args.length === 2 && binary.has(node.fn)) {
-      return binary.get(node.fn)(execute(node.args[0], trig, budget), execute(node.args[1], trig, budget));
+      return real(binary.get(node.fn)(execute(node.args[0], trig, budget), execute(node.args[1], trig, budget)));
     }
   }
   if (node.isFunctionNode && node.fn.isSymbolNode && node.args.length === 1 && scalarFunctions.has(node.fn.name)) {
     const op = Object.hasOwn(trig, node.fn.name) ? trig[node.fn.name] : scalarFunctions.get(node.fn.name);
-    return op(execute(node.args[0], trig, budget));
+    return real(op(execute(node.args[0], trig, budget)));
   }
   throw new Error(syntaxError);
 }
 
 
 function trigScope(angle) {
-  if (angle !== 'DEG') return {
+  if (angle !== 'DEG') {
+    const quadrant = value => {
+      const q = value / (Math.PI / 2);
+      return Number.isSafeInteger(q) && q * (Math.PI / 2) === value ? (q % 4 + 4) % 4 : -1;
+    };
+    return {
+    sin: value => [0, 1, 0, -1][quadrant(value)] ?? Math.sin(value),
+    cos: value => [1, 0, -1, 0][quadrant(value)] ?? Math.cos(value),
     tan: value => {
       const quarterTurns = value / (Math.PI / 2);
       return Math.abs(value % Math.PI) === Math.PI / 2 ||
         (Number.isInteger(quarterTurns) && Math.abs(quarterTurns % 2) === 1)
         ? NaN : Math.tan(value);
     },
-  };
+    };
+  }
   const normalize = degrees => degrees % 360;
   const quadrant = degrees => ((degrees / 90) % 4 + 4) % 4;
   const radians = degrees => normalize(degrees) * Math.PI / 180;
