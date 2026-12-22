@@ -1,0 +1,27 @@
+name: Exact CalcXG old screenshot migration
+on:
+  push:
+    branches: ['verify-calc-legacy-auto-20261222']
+permissions:
+  contents: read
+jobs:
+  exact-legacy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci && npm run build
+      - name: Build exact historical screenshot source
+        run: |
+          mkdir -p /tmp/calc-exact-legacy
+          git archive 188ccb8b50800f09829545f4a3faa823fedda297 | tar -x -C /tmp/calc-exact-legacy
+          cd /tmp/calc-exact-legacy
+          npm ci && npm run build
+          grep -R -l --include='*.js' 'a1c979cd706d' build/assets
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright-core@1.66.1 @sparticuz/chromium@158.0.1
+      - run: BROWSER_PACKAGE="$PWD/package.json" EXACT_LEGACY_DIST=/tmp/calc-exact-legacy/build node legacy-auto-browser.cjs
