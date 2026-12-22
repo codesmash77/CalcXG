@@ -1,4 +1,4 @@
-import { historyLimit, initialState } from './calculator';
+import { historyLimit, initialState, formatAnswer } from './calculator';
 
 const key = 'calcxg.settings.v1';
 const maxSavedCharacters = 8192;
@@ -16,8 +16,12 @@ export function restoreCalculator() {
     const history = Array.isArray(parsed.history) ? parsed.history.slice(0, initialHistoryWindow).filter(entry =>
       entry && typeof entry.expression === 'string' && entry.expression.length > 0 &&
       entry.expression.length <= 160 && typeof entry.result === 'string' &&
-      entry.result.length <= 32 && resultPattern.test(entry.result) && validAngle(entry.angle)
-    ).slice(0, historyLimit) : [];
+      entry.result.length <= 32 && resultPattern.test(entry.result) && Number.isFinite(Number(entry.result)) && validAngle(entry.angle)
+    ).slice(0, historyLimit).map(entry => {
+      const { expression, result, angle, precise } = entry;
+      return Number.isFinite(precise) && formatAnswer(precise) === result
+        ? { expression, result, angle, precise } : { expression, result, angle };
+    }) : [];
     return { ...initialState, history, angle: validAngle(parsed.angle) ? parsed.angle : initialState.angle };
   } catch {
     return initialState;

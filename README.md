@@ -19,7 +19,7 @@ CalcXG is a small, client-side scientific calculator built with React and Math.j
 - **History** keeps the last 12 successful calculations on this device. Select an entry to recall its result, or clear the list. The angle preference also stays on this device; calculating still works if local storage is unavailable.
 - Use **Copy result** to put a solved value on your clipboard as plain text.
 
-CalcXG handles finite, real-valued results and displays up to 14 significant digits. It reports invalid expressions and undefined results (including invalid intermediate terms) inline without clearing the entry. Only explicitly listed math operations and functions are evaluated.
+CalcXG handles finite, real-valued results and displays up to 14 significant digits. It reports invalid expressions and undefined results (including invalid intermediate terms) inline without clearing the entry. Chaining and recalling newer history entries retain the underlying double-precision answer; the visible answer and clipboard remain rounded to 14 significant digits. Legacy history entries keep their saved precision. CalcXG rejects plain integers beyond the safe integer range, unsafe integer exponents, and a nonzero value that underflows to zero in supported operations. Scientific notation is approximate. Only explicitly listed math operations and functions are evaluated.
 
 ## Work on it locally
 

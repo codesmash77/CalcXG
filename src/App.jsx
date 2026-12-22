@@ -172,12 +172,12 @@ function App() {
         </header>
         {history.length ? (
           <ol>
-            {history.map(({ expression: input, result, angle: unit }, index) => (
+            {history.map(({ expression: input, result, angle: unit, precise }, index) => (
               <li key={index}>
                 <button type="button" className="history-item"
                   aria-label={'Recall result ' + display(result) + ' for ' + display(input) + ' in ' + (unit === 'DEG' ? 'degrees' : 'radians')}
                   onClick={() => {
-                    dispatch({ type: 'recall', value: result });
+                    dispatch({ type: 'recall', value: result, precise });
                     readout.current?.focus();
                   }}>
                   <span>{display(input)} = <small>{unit}</small></span><strong>{display(result)}</strong>

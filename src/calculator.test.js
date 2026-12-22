@@ -101,3 +101,25 @@ test('exact radians quadrants agree with degrees without snapping nearby values'
   expect(calculate('cos(2*pi)')).toBe('1');
   expect(Number(calculate('cos(pi/2+1e-13)'))).not.toBe(0);
 });
+
+test('carries hidden double precision through operators and history recall without changing the display', () => {
+  const oneThird = action(type('1/3'), 'evaluate');
+  expect(oneThird.expression).toBe('0.33333333333333');
+  expect(oneThird.history[0].precise).toBe(1 / 3);
+  expect(action(type('*3', oneThird), 'evaluate').expression).toBe('1');
+  const recalled = calculatorReducer(initialState, {type:'recall',value:oneThird.expression,precise:oneThird.history[0].precise});
+  expect(action(type('*3', recalled), 'evaluate').expression).toBe('1');
+  expect(action(type('^2', action(type('0-2'), 'evaluate')), 'evaluate').expression).toBe('4');
+  expect(type('7', oneThird).continued).toBeUndefined();
+  const reduced = action(action(type('*', oneThird), 'backspace'), 'backspace');
+  expect(reduced.continued).toBeUndefined();
+});
+
+test('reports unsafe integer, overflow, and zero underflow without suppressing real zeros', () => {
+  for (const text of ['(-1)^9007199254740993', '9007199254740992.0']) expect(() => calculate(text)).toThrow(/integer/);
+  for (const text of ['1e-324', '1e-300*1e-300', '1e-300/1e300', 'exp(-1000)', '1e-100^4']) expect(() => calculate(text)).toThrow(/too close to zero/);
+  for (const text of ['1e999', '1e300*1e300']) expect(() => calculate(text)).toThrow(/finite real/);
+  expect(calculate('1e300')).toBe('1e+300');
+  expect(calculate('0/1e300')).toBe('0');
+  expect(calculate('0e-999')).toBe('0');
+});
