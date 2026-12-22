@@ -1,0 +1,199 @@
+// CalcXG serves a coherent, verified release in each controlled app window.
+// Activation is natural by default. Explicit install retains prior immutable bytes for all older documents.
+const PREFIX = "calcxg-shell-";
+const CACHE = PREFIX + "1";
+const SHELL = __CALC_SHELL__;
+const INTEGRITY = __CALC_INTEGRITY__;
+const assets = new Set(SHELL);
+const appRoute=path=>path==='/'||path==='/index.html';
+const hasEntry=paths=>paths.some(p=>/^\/assets\/index-[\w-]+\.js$/.test(p));
+const VERSION=CACHE.slice(PREFIX.length), META='/__calcxg-transition-v1__';
+const ownWindowPath=new Set(['/','/index.html']);
+const revision=/^[a-f0-9]{12}$/;
+const badShell=()=>new Response('The verified local CalcXG release is incomplete. Copy or finish your current calculation, then reopen online.',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}});
+let transition,transitionQueue=Promise.resolve();
+async function readCohort(name){
+ try{
+  const cache=await caches.open(name),response=await cache.match(META);
+  if(!response)return null;
+  const raw=await response.text();if(raw.length>150000)throw Error('transition too large');
+  const x=JSON.parse(raw);
+  if(!['pending','active'].includes(x?.phase)||typeof x.previous!=='string'||!x.previous.startsWith(PREFIX)||x.previous===name||!revision.test(x.previous.slice(PREFIX.length))||!Array.isArray(x.oldPaths)||!x.oldPaths.includes('/index.html')||!hasEntry(x.oldPaths)||x.oldPaths.some(p=>typeof p!=='string'||!p.startsWith('/')||p.length>512)||!Array.isArray(x.newClients)||x.newClients.some(id=>typeof id!=='string'||id.length>128))throw Error('invalid transition');
+  return x;
+ }catch{return {phase:'invalid'};}
+}
+async function loadTransition(){
+ if(transition!==undefined)return transition;
+ return transition=await readCohort(CACHE);
+}
+// Recursively consult older cohorts from immutable caches, never guessing a
+// client's version. Reading the prior marker afresh also covers an old worker
+// finishing a navigation classification immediately before activation.
+async function resolveLegacy(name,id,seen=new Set()){
+ if(seen.has(name)||seen.size>=12||!(await caches.has(name)))return null;
+ seen.add(name);const cohort=await readCohort(name);
+ if(!cohort)return name;
+ if(cohort.phase!=='active')return null;
+ if(cohort.newClients.includes(id))return name;
+ return resolveLegacy(cohort.previous,id,seen);
+}
+async function chainValid(name,seen=new Set()){
+ if(seen.has(name)||seen.size>=12||!(await caches.has(name)))return false;
+ seen.add(name);const cohort=await readCohort(name);
+ if(!cohort)return true;
+ if(cohort.phase!=='active')return false;
+ return chainValid(cohort.previous,seen);
+}
+async function saveTransition(value){
+ const cache=await caches.open(CACHE);
+ if(value===null)await cache.delete(META);
+ else await cache.put(META,new Response(JSON.stringify(value),{headers:{'Content-Type':'application/json'}}));
+ transition=value;
+}
+function serial(task){
+ const pending=transitionQueue.then(task);transitionQueue=pending.catch(()=>{});return pending;
+}
+// A new document is assigned only before its verified new HTML is served.
+// All unknown or preexisting client IDs default to the old immutable shell.
+// Keep the old cache for the entire explicit-activation generation, including
+// navigation races and worker restarts. A later natural activation cleans it up.
+async function markNewClient(id){
+ if(!id)return false;
+ return serial(async()=>{
+  const x=await loadTransition();
+  if(!x||x.phase!=='active')return false;
+  if(x.newClients.includes(id))return true;
+  if(x.newClients.length>=1024)return false;
+  try{await saveTransition({...x,newClients:[...x.newClients,id]});return true;}catch{return false;}
+ });
+}
+async function activeWorkerBuild(){
+ const active=self.registration.active;if(!active)return null;
+ return new Promise(resolve=>{
+  const channel=new MessageChannel();let timer;
+  const done=value=>{clearTimeout(timer);channel.port1.close();resolve(value);};
+  channel.port1.onmessage=e=>done(revision.test(e.data?.build??'')?e.data.build:null);
+  timer=setTimeout(()=>done(null),1600);
+  try{active.postMessage({type:'calcxg-build-info'},[channel.port2]);}catch{done(null);}
+ });
+}
+async function installStatus(source,hint){
+ if(typeof FetchEvent!=='function'||!('resultingClientId' in FetchEvent.prototype))return {build:VERSION,canInstall:false,reason:'unsupported',otherWindows:0};
+ const prior=(await caches.keys()).filter(k=>k.startsWith(PREFIX)&&k!==CACHE);
+ const clients=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+ let valid=false;
+ try{const url=new URL(source?.url??'');valid=source?.type==='window'&&url.origin===self.location.origin&&ownWindowPath.has(url.pathname)&&clients.some(c=>c.id===source.id);}catch{}
+ const blockers=clients.filter(c=>c.id!==source?.id).length;
+ if(!valid)return {build:VERSION,canInstall:false,reason:'windows',otherWindows:blockers};
+ // Legacy Workbox caches have no unique immutable cohort identity.
+ const activeBuild=await activeWorkerBuild();
+ if(!activeBuild)return {build:VERSION,canInstall:false,reason:'legacy',otherWindows:blockers};
+ const previous=PREFIX+activeBuild;
+ if(!previous||!prior.includes(previous)||!await chainValid(previous))return {build:VERSION,canInstall:false,reason:'retained',otherWindows:blockers};
+ // One forced migration per naturally activated generation. A retained
+ // cohort is already safe but a further force is not yet independently
+ // verified; require natural activation instead of compounding transitions.
+ if((await readCohort(previous))?.phase==='active')return {build:VERSION,canInstall:false,reason:'cohort-retained',otherWindows:blockers};
+ const old=await caches.open(previous),html=await (await old.match('/index.html'))?.text();
+ if(!html||!html.includes('name="calcxg-build" content="'+previous.slice(PREFIX.length)+'"'))return {build:VERSION,canInstall:false,reason:'retained',otherWindows:blockers};
+ const candidate=await caches.open(CACHE);
+ if(!(await Promise.all(SHELL.map(p=>candidate.match(p)))).every(Boolean))return {build:VERSION,canInstall:false,reason:'incomplete',otherWindows:blockers};
+ const oldPaths=(await old.keys()).map(r=>new URL(r.url).pathname).filter(p=>p!==META);
+ if(!oldPaths.includes('/index.html')||!hasEntry(oldPaths))return {build:VERSION,canInstall:false,reason:'retained',otherWindows:blockers};
+ return {build:VERSION,canInstall:true,otherWindows:blockers,previous,oldPaths};
+}
+self.addEventListener('message',event=>{
+ const data=event.data,port=event.ports?.[0];
+ if(!port||!data||typeof data.type!=='string')return;
+ if(data.type==='calcxg-build-info'){port.postMessage({build:VERSION});return;}
+ if(!['calcxg-update-preflight','calcxg-install-update'].includes(data.type))return;
+ event.waitUntil(serial(async()=>{
+  const first=await installStatus(event.source,data.activeBuild);
+  if(data.type==='calcxg-update-preflight'){port.postMessage({build:first.build,canInstall:first.canInstall,reason:first.reason,otherWindows:first.otherWindows});return;}
+  if(data.confirmed!==true||data.revision!==VERSION||!first.canInstall){port.postMessage({accepted:false,reason:first.reason||'invalid',otherWindows:first.otherWindows});return;}
+  // Persist the previous-shell cohort policy before requesting activation.
+  await saveTransition({phase:'pending',previous:first.previous,oldPaths:first.oldPaths,newClients:[]});
+  const last=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+  if(!last.some(c=>c.id===event.source.id)){
+   await saveTransition(null);port.postMessage({accepted:false,reason:'windows',otherWindows:last.filter(c=>c.id!==event.source.id).length});return;
+  }
+  // Other existing or racing documents are safe: each resolves recursively
+  // to its immutable cohort. No earlier caches are deleted here.
+  port.postMessage({accepted:true,build:VERSION});
+  await self.skipWaiting();
+ }).catch(()=>{try{port.postMessage({accepted:false,reason:'incomplete'});}catch{}}));
+});
+
+// No HTML transformation accepted unless independently pinned.
+const anchor='<meta charset="UTF-8" />\n';
+const netlifyNote=__CALC_NETLIFY_NOTE__;
+async function digest(bytes){const out=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));return 'sha256-'+btoa(String.fromCharCode(...out));}
+async function verifiedPage(){
+ const response=await fetch(new Request('/index.html',{cache:'reload',credentials:'omit',redirect:'error'}));
+ if(!response.ok||!/^text\/html(?:;|$)/i.test(response.headers.get('Content-Type')??''))throw Error('Page unavailable');
+ const bytes=await response.clone().arrayBuffer();if(bytes.byteLength>256*1024)throw Error('HTML too large');
+ let hash=await digest(bytes);
+ if(hash!==INTEGRITY['/index.html']&&netlifyNote){
+  const html=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes),marker=anchor+netlifyNote,idx=html.indexOf(marker);
+  if(idx>=0&&idx<256&&html.lastIndexOf(marker)===idx){const cut=idx+anchor.length;hash=await digest(new TextEncoder().encode(html.slice(0,cut)+html.slice(cut+netlifyNote.length)));}
+ }
+ if(hash!==INTEGRITY['/index.html'])throw Error('HTML integrity check failed');
+ return response;
+}
+self.addEventListener("install", event => event.waitUntil((async()=>{
+ const cache=await caches.open(CACHE);
+ try{
+  const page=await verifiedPage();
+  await cache.addAll(SHELL.filter(p=>p!=='/index.html').map(path=>new Request(path,{cache:'reload',credentials:'omit',redirect:'error',integrity:INTEGRITY[path]})));
+  await cache.put('/index.html',page);
+ }catch(error){await caches.delete(CACHE);throw error;}
+})()));
+self.addEventListener("activate", event => event.waitUntil((async()=>{
+ const previous=(await caches.keys()).filter(key=>key.startsWith(PREFIX)&&key!==CACHE);
+ const x=await loadTransition();
+ if(x?.phase==='pending'&&previous.includes(x.previous)){
+  // Never delete an old shell on explicit activation. Any already-open or
+  // racing document defaults to that old shell until a new navigation is
+  // assigned the newly active generation.
+  await saveTransition({...x,phase:'active'});
+ }else if(x){
+  // Corrupt/missing cohort metadata must fail closed, not mix generations.
+  transition={phase:'invalid'};
+ }else{
+  for(const key of previous)await caches.delete(key);
+  if(previous.length===0&&!(await caches.keys()).some(k=>k.startsWith('workbox-precache-')))await self.clients.claim();
+ }
+})()));
+self.addEventListener("fetch", event => {
+ const request=event.request,url=new URL(request.url);
+ if(request.method!=='GET'||url.origin!==self.location.origin||request.headers.has('Range'))return;
+ // Release descriptor and operational APIs are always network-only.
+ if(url.pathname==='/version.json'||url.pathname==='/service-worker.js'||url.pathname.startsWith('/.netlify/')||url.pathname.startsWith('/api/'))return;
+ const navigate=request.mode==='navigate'&&appRoute(url.pathname);
+ const path=navigate?'/index.html':url.pathname;
+ if(!navigate&&!assets.has(path)){
+  event.respondWith((async()=>{
+   const x=await loadTransition();
+   if(x?.phase==='active'&&!x.newClients.includes(event.clientId)){
+    const oldName=await resolveLegacy(x.previous,event.clientId);
+    if(!oldName)return badShell();
+    const cached=await (await caches.open(oldName)).match(path);
+    if(cached)return cached;
+    // Known immutable paths from a different cohort must never come from network.
+    if(x.oldPaths.includes(path)||path.startsWith('/assets/')||/\.(?:m?js|css|svg|png|webp|webmanifest|json|txt|woff2?|ico)$/i.test(path))return badShell();
+   }
+   return fetch(request);
+  })());return;
+ }
+ event.respondWith((async()=>{
+  const x=await loadTransition();
+  if(x?.phase==='invalid'||x?.phase==='pending')return badShell();
+  if(!x)return (await caches.open(CACHE)).match(path).then(r=>r||badShell());
+  const useNew=navigate?await markNewClient(event.resultingClientId):x.newClients.includes(event.clientId);
+  // Do not fall back across immutable generations, even for missing bytes.
+  if(useNew)return (await caches.open(CACHE)).match(path).then(r=>r||badShell());
+  const oldName=await resolveLegacy(x.previous,event.clientId);
+  if(!oldName)return badShell();
+  return (await caches.open(oldName)).match(path).then(r=>r||badShell());
+ })());
+});
