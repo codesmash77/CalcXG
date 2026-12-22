@@ -1,0 +1,17 @@
+name: Verify update candidate unit tests
+on:
+  push:
+    branches: [verify-safe-pwa-update-unit]
+permissions:
+  contents: read
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm test -- --testTimeout=15000
+      - run: npm run build
