@@ -1,0 +1,52 @@
+name: CalcXG isolated force cohort verification
+
+on:
+  push:
+    branches: [verify-calc-force-20261222]
+permissions:
+  contents: read
+jobs:
+  browser-cohorts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm test -- --maxWorkers=1
+      - name: Build exact candidate and synthetic successor fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm run build
+          mkdir -p /tmp/calc-legacy /tmp/calc-next /tmp/calc-third
+          git archive 8fd599a09cb95235f96632954fdbb17b5c80bc2d | tar -x -C /tmp/calc-legacy
+          git archive HEAD | tar -x -C /tmp/calc-next
+          git archive HEAD | tar -x -C /tmp/calc-third
+          for d in /tmp/calc-legacy /tmp/calc-next /tmp/calc-third; do ln -s "$GITHUB_WORKSPACE/node_modules" "$d/node_modules"; done
+          python3 - <<'PY'
+          from pathlib import Path
+          for name, label in [('calc-next','successor fixture'),('calc-third','third fixture')]:
+              p=Path('/tmp')/name/'src/App.jsx'
+              p.write_text(p.read_text()+'\n// '+label+'\n')
+          PY
+          (cd /tmp/calc-legacy && npm run build)
+          (cd /tmp/calc-next && npm run build)
+          (cd /tmp/calc-third && npm run build)
+      - name: Install pinned isolated browser dependencies
+        run: |
+          mkdir -p /tmp/calc-browser
+          echo '{"private":true}' >/tmp/calc-browser/package.json
+          npm install --prefix /tmp/calc-browser --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright-core@1.66.1 @sparticuz/chromium@158.0.1
+      - name: Actual mobile and desktop force lifecycle
+        env:
+          BROWSER_PACKAGE: /tmp/calc-browser/package.json
+          LEGACY_DIST: /tmp/calc-legacy/build
+          NEXT_DIST: /tmp/calc-next/build
+          THIRD_DIST: /tmp/calc-third/build
+        run: node cohort-force-browser.cjs

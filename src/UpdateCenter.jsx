@@ -1,109 +1,115 @@
 import React,{useEffect,useRef,useState} from 'react';
+import { askCalc,activeCalculatorBuild } from './calculatorUpdateWorker';
+import { release,canForceCalculator,reserveCalcGeneration,cancelCalcGeneration } from './calculatorWriteGuard';
 import './UpdateCenter.css';
-const EVENT='APP_COUNT_WINDOWS_FOR_UPDATE_V1';
-const release=typeof __PERSONAL_RELEASE__==='string'?__PERSONAL_RELEASE__:'development';
-const marker='app.update-request.v1';
-const initialText='Check for a newer offline version. Updating never clears your saved data.';
-const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-async function settle(worker){
- if(!worker)return;
- for(let i=0;i<150&&worker.state==='installing';i++)await sleep(100);
+const initial='Check for a newer offline version. Updating never clears your saved history.';
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const valid=/^[a-f0-9]{12}$/;
+function blocked(reason){
+ if(reason==='legacy')return 'This earlier offline cache must install the compatible updater normally once. Finish or copy your work, close all CalcXG windows, then reopen.';
+ if(reason==='cohort-retained')return 'A previous Force update retains an older calculation session. Finish work and close every CalcXG window once before reopening.';
+ if(reason==='windows')return 'The current app window could not be safely identified. Check again from CalcXG.';
+ return 'Safe Force update could not be verified. Finish or copy current work, close every CalcXG window, then reopen normally.';
 }
-async function checkWorker(reg){
- if(reg.waiting&&navigator.serviceWorker.controller)return reg.waiting;
- if(navigator.onLine===false)throw Error('You’re offline. Connect to check for a new version.');
- await reg.update();
- await settle(reg.installing);
- if(reg.waiting&&navigator.serviceWorker.controller)return reg.waiting;
- if(reg.installing)throw Error('The update is still downloading. Check again shortly.');
- if(!navigator.serviceWorker.controller)throw Error('Offline app setup is finishing. Reload once while online, then check again.');
- return null;
-}
-function countWindows(worker){
- return new Promise(resolve=>{
-  const channel=new MessageChannel();
-  const done=value=>{clearTimeout(timer);channel.port1.close();resolve(Number.isInteger(value)&&value>0?value:null);};
-  const timer=setTimeout(()=>done(null),1000);
-  channel.port1.onmessage=e=>done(e.data?.count);
-  try{worker.postMessage({type:EVENT},[channel.port2]);}catch{done(null);}
- });
-}
-function requestedRelease(){try{return localStorage.getItem(marker);}catch{return null;}}
-function noteRequest(){try{localStorage.setItem(marker,release);}catch{/* Update still installs naturally. */}}
-function clearRequest(){try{localStorage.removeItem(marker);}catch{/* No saved app data changed. */}}
 export function UpdateCenter({beforeReload,availableHint=false,triggerClass=''}) {
- const dialog=useRef(null),trigger=useRef(null),busyRef=useRef(false);
- const [waiting,setWaiting]=useState(false),[phase,setPhase]=useState('idle'),[message,setMessage]=useState(initialText);
- const staged=useRef(false),priorController=useRef(null);
- const status=(next,text)=>{setPhase(next);setMessage(text);};
+ const dialog=useRef(null),trigger=useRef(null),busyRef=useRef(false),candidate=useRef(null),forceTarget=useRef(null),prepared=useRef(false);
+ const [waiting,setWaiting]=useState(false),[forceReady,setForceReady]=useState(false),[phase,setPhase]=useState('idle'),[message,setMessage]=useState(initial),[busy,setBusy]=useState(false);
+ const status=(p,text)=>{setPhase(p);setMessage(text)};
+ const start=()=>{if(busyRef.current)return false;busyRef.current=true;setBusy(true);return true;};
+ const stop=()=>{busyRef.current=false;setBusy(false);};
+ async function prove(target){
+  if(!valid.test(target??''))return false;
+  const r=await navigator.serviceWorker.getRegistration('/');
+  if(!r||r.waiting||r.installing||r.active?.state!=='activated'||await activeCalculatorBuild(r)!==target)return false;
+  setWaiting(false);setForceReady(false);candidate.current=null;
+  status(prepared.current?'reload':'external',prepared.current?'Verified update active. Reload only this calculator window. Other open calculators keep their old view.':'A newer verified release is active. Finish or copy your calculation before reloading this window.');
+  return true;
+ }
  useEffect(()=>{
-  if(!('serviceWorker' in navigator))return;
-  let stopped=false,registration,observed;
-  const update=()=>{
-   if(stopped||!registration)return;
-   const hasWaiting=Boolean(registration.waiting&&navigator.serviceWorker.controller);setWaiting(hasWaiting);
-   if(staged.current&&priorController.current&&navigator.serviceWorker.controller&&navigator.serviceWorker.controller!==priorController.current){
-    status('reload','A newer worker became active. Reload to use its version. Saved data remains untouched.');
-   }else if(!staged.current&&requestedRelease()&&requestedRelease()!==release&&registration.active?.state==='activated'&&navigator.serviceWorker.controller){
-    clearRequest();status('updated','Update installed. You’re using the new build. Your saved data stays in this browser.');
-   }
-  };
-  const observe=()=>{observed?.removeEventListener('statechange',update);observed=registration?.installing;observed?.addEventListener('statechange',update);update();};
-  navigator.serviceWorker.getRegistration().then(reg=>{if(stopped||!reg)return;registration=reg;reg.addEventListener('updatefound',observe);observe();}).catch(()=>{});
-  navigator.serviceWorker.addEventListener('controllerchange',update);
-  return()=>{stopped=true;registration?.removeEventListener('updatefound',observe);observed?.removeEventListener('statechange',update);navigator.serviceWorker.removeEventListener('controllerchange',update);};
+  if(!('serviceWorker'in navigator))return;
+  const inspect=async()=>{try{const r=await navigator.serviceWorker.getRegistration('/');if(forceTarget.current){await prove(forceTarget.current);return;}if(r?.waiting){setWaiting(true);return;}if(r?.installing)return;const a=await activeCalculatorBuild(r);if(a&&a!==release)await prove(a);}catch{/* explicit check handles */}};
+  const change=()=>{void inspect();navigator.serviceWorker.controller?.addEventListener('statechange',()=>void inspect(),{once:true});};
+  void inspect();navigator.serviceWorker.addEventListener('controllerchange',change);
+  return()=>navigator.serviceWorker.removeEventListener('controllerchange',change);
  },[]);
- useEffect(()=>{if(availableHint&&!staged.current)setWaiting(true);},[availableHint]);
- const open=async()=>{
-  if(dialog.current?.open)return;dialog.current?.showModal();
-  if(staged.current||phase==='updated')return;
-  if('serviceWorker' in navigator){
-   try{const reg=await navigator.serviceWorker.getRegistration();const available=Boolean(reg?.waiting&&navigator.serviceWorker.controller);setWaiting(available);if(available)status('waiting','A newer version has downloaded. Finish or save active work, then choose Install update.');}
-   catch{status('idle','Could not read the offline app registration. Try Check for updates.');}
-  }else status('idle','This browser does not support offline app updates. Reload while online to fetch the website.');
- };
+ useEffect(()=>{if(availableHint)setWaiting(true);},[availableHint]);
+ const open=()=>{if(!dialog.current?.open)dialog.current?.showModal();};
  const check=async()=>{
-  if(busyRef.current)return;busyRef.current=true;status('checking','Checking for a new version…');
+  if(!start())return;setForceReady(false);candidate.current=null;status('checking','Checking for a new verified version…');
   try{
-   const reg=await navigator.serviceWorker?.getRegistration();if(!reg)throw Error('Offline app registration is not ready. Reload once online.');
-   const worker=await checkWorker(reg);setWaiting(Boolean(worker));
-   status(worker?'waiting':'checked',worker?'A newer version is downloaded and waiting. Choose Install update.':'No waiting update found. You can reload the current app if needed.');
-  }catch(error){status('idle',error?.message||'Could not check for an update. Try again online.');}
-  finally{busyRef.current=false;}
+   if(!navigator.onLine)throw Error('You’re offline. Connect to check for an update.');
+   const response=await fetch('/version.json',{cache:'no-store',credentials:'same-origin',redirect:'error'});
+   if(!response.ok)throw Error('Could not verify the published version.');
+   const data=await response.json();if(!valid.test(data?.build??''))throw Error('Invalid published version.');
+   const target=data.build,r=await navigator.serviceWorker?.getRegistration('/');
+   if(!r)throw Error('Offline registration is not ready. Reopen once online.');
+   if(target!==release&&await prove(target))return;
+   await Promise.race([r.update().catch(()=>{}),wait(20000)]);
+   for(let i=0;i<50&&(r.installing||!r.waiting);i++){if(!r.waiting&&!r.installing&&target!==release&&await prove(target))return;if(i>2&&!r.installing&&!r.waiting)break;await wait(500);}
+   if(target!==release&&await prove(target))return;
+   const worker=r.waiting;setWaiting(!!worker);
+   if(!worker){status('checked',target===release?'You have the latest published version.':'The new version is not yet verified. Check again shortly.');return;}
+   const reply=await askCalc(worker,{type:'calcxg-update-preflight',activeBuild:release},18000);
+   if(worker!==r.waiting||reply?.build!==target){status('waiting','An update is waiting. Close all CalcXG windows after saving, or check again for Force availability.');return;}
+   if(!reply.canInstall){status('waiting',blocked(reply.reason));return;}
+   if(!canForceCalculator()){status('waiting','This browser cannot coordinate shared history writes for Force update. Finish work and activate normally.');return;}
+   candidate.current={worker,build:target};setForceReady(true);status('waiting','Verified update downloaded. Force update only this calculator window, or install normally. Other calculator windows keep their exact older view.');
+  }catch(e){status('idle',e.message||'Could not check updates. Saved history is unchanged.');}
+  finally{stop();}
  };
  const install=async()=>{
-  if(busyRef.current||staged.current)return;busyRef.current=true;status('checking','Verifying saved work and checking open app windows…');
+  if(!start())return;try{await beforeReload?.();status('staged','Update verified and waiting. Finish or copy calculations, close every app tab and installed window, then reopen online. No saved data is erased.');}
+  catch(e){status('waiting',e.message||'Finish current work and try again.');}finally{stop();}
+ };
+ const force=async()=>{
+  if(!start())return;
   try{
-   await beforeReload?.();
-   const reg=await navigator.serviceWorker?.getRegistration();
-   if(!reg?.waiting||!navigator.serviceWorker.controller)throw Error('No waiting update is available. Check for updates first.');
-   priorController.current=navigator.serviceWorker.controller;
-   const count=await countWindows(reg.waiting);noteRequest();staged.current=true;
-   status('staged',(count&&count>1?'There are '+count+' app windows open. ':'')+'The update is downloaded and ready to install. Close every app tab and installed window, including this one, then reopen. The new version activates only after the old windows close.');
-  }catch(error){status('waiting',error?.message||'Could not prepare the update. Finish current work and try again.');}
-  finally{busyRef.current=false;}
+   const expected=await beforeReload?.();
+   const r=await navigator.serviceWorker.getRegistration('/'),next=candidate.current;
+   if(!next||r?.waiting!==next.worker)throw Error('The waiting release changed. Check for updates again.');
+   const reply=await askCalc(next.worker,{type:'calcxg-update-preflight',activeBuild:release},18000);
+   if(reply?.build!==next.build||!reply.canInstall)throw Error(blocked(reply?.reason));
+   const finalExpected=await beforeReload?.();if(finalExpected!==expected)throw Error('Saved history changed. Check again.');
+   if(!confirm('Force update only this calculator window? Other open calculators keep their older view and current calculation, but cannot overwrite newer shared history. Save or copy unsaved results first. Proceed?'))return;
+   if(!await reserveCalcGeneration(next.build,expected))throw Error('Could not safely reserve shared history writes. Copy results and use the normal update path.');
+   prepared.current=true;forceTarget.current=next.build;status('activating','Verifying and activating the new calculator. Do not reload until confirmed.');
+   const answer=await askCalc(next.worker,{type:'calcxg-install-update',revision:next.build,activeBuild:release,confirmed:true},22000);
+   if(answer?.accepted===false){await cancelCalcGeneration(next.build,await activeCalculatorBuild());prepared.current=false;forceTarget.current=null;throw Error(blocked(answer.reason));}
+   status('activating',answer?.accepted?'Force update accepted. Waiting for browser activation of the verified version…':'Force reply pending. Waiting for verified activation…');
+   for(let i=0;i<55;i++){if(await prove(next.build))return;await wait(1000);}
+   status('unconfirmed','Activation is not confirmed yet. Check activation again or safely close all windows. Saved history stays protected.');
+  }catch(e){status(prepared.current?'unconfirmed':'waiting',e.message||'Activation is not confirmed.');}
+  finally{stop();}
  };
+ const recheck=async()=>{if(!forceTarget.current||!start())return;try{if(!await prove(forceTarget.current))status('unconfirmed','The new active version is still unconfirmed; keep this window open and check again.');}finally{stop();}};
  const reload=async()=>{
-  if(busyRef.current)return;busyRef.current=true;
-  try{if(!staged.current)await beforeReload?.();location.reload();}
-  catch(error){status(waiting?'waiting':'idle',error?.message||'Save current work before reloading.');busyRef.current=false;}
+  if(!start())return;
+  try{
+   if(!prepared.current)await beforeReload?.();
+   const r=await navigator.serviceWorker?.getRegistration('/');
+   if(r?.waiting||r?.installing)throw Error('The update is waiting. Use Force if available, or close every window and reopen.');
+   if(forceTarget.current&&await activeCalculatorBuild(r)!==forceTarget.current)throw Error('The new active version is unconfirmed. Check activation again.');
+   if(!confirm('Reload this calculator window? Saved history remains on this device. Any unfinished input will be discarded.'))return;
+   const url=new URL(location.href);url.searchParams.set('__calc_refresh',Array.from(crypto.getRandomValues(new Uint8Array(8)),x=>x.toString(16).padStart(2,'0')).join(''));location.replace(url.href);
+  }catch(e){status(prepared.current?'unconfirmed':waiting?'waiting':'idle',e.message||'Save work before reloading.');}
+  finally{stop();}
  };
- const cancelStage=()=>{staged.current=false;clearRequest();status('waiting','Installation is not forced. The downloaded update remains waiting until all app windows close.');};
- const locked=phase==='checking'||phase==='staged'||phase==='reload';
+ const locked=busy||prepared.current;
  const close=()=>{if(!locked)dialog.current?.close();};
  return <>
   <button type="button" className={triggerClass} ref={trigger} onClick={open} aria-haspopup="dialog">{waiting?'Updates available':'Updates'}</button>
   <dialog className="safe-update-dialog" ref={dialog} aria-label="App updates" onCancel={e=>{if(locked)e.preventDefault();}} onClose={()=>trigger.current?.focus({preventScroll:true})}>
    <header><h2>App updates</h2>{!locked&&<button type="button" onClick={close}>Close</button>}</header>
-   <p className="safe-update-version">Build {release}</p>
-   <p className="safe-update-status" role="status" aria-live="polite">{message}</p>
+   <p className="safe-update-version">Build {release}</p><p className="safe-update-status" role="status" aria-live="polite">{message}</p>
    <div className="safe-update-actions">
-    {!staged.current&&<button type="button" onClick={check} disabled={locked}>Check for updates</button>}
-    {!staged.current&&waiting&&<button type="button" onClick={install} disabled={locked}>Install update</button>}
-    {phase==='staged'&&<button type="button" onClick={cancelStage}>Cancel installation guidance</button>}
-    {(phase==='reload'||(!staged.current&&!waiting&&!locked))&&<button type="button" onClick={reload}>{phase==='reload'||phase==='updated'?'Reload':'Reload current app'}</button>}
+    {!prepared.current&&<button type="button" onClick={check} disabled={busy}>Check for updates</button>}
+    {!prepared.current&&waiting&&<button type="button" onClick={install} disabled={busy}>Install update</button>}
+    {!prepared.current&&forceReady&&<button type="button" onClick={force} disabled={busy}>Force update</button>}
+    {phase==='staged'&&<button type="button" onClick={()=>status('waiting','Installation is not forced. The verified update remains waiting.')}>Cancel installation guidance</button>}
+    {phase==='unconfirmed'&&prepared.current&&<button type="button" onClick={recheck} disabled={busy}>Check activation again</button>}
+    {(phase==='reload'||phase==='external'||(!prepared.current&&!waiting&&!busy))&&<button type="button" onClick={reload} disabled={busy}>{phase==='reload'||phase==='external'?'Reload':'Reload current app'}</button>}
    </div>
-   <p className="safe-update-note">Keep all saved browser data. A downloaded update never replaces an older open window. Closing every app window protects drafts and offline files.</p>
+   <p className="safe-update-note">Keep all saved browser data. Compatible Force update preserves other open views and blocks older history writes. Older or retained cohorts require normal close-and-reopen installation.</p>
   </dialog>
  </>;
 }
