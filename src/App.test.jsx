@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import '@testing-library/jest-dom/vitest';
@@ -104,4 +104,30 @@ test('keypad and keyboard protect invalid repeated operators and incomplete hist
  key('Escape');['6','*','-','2','Enter'].forEach(key);expect(readout()).toHaveTextContent(/^−12$/);
  key('Escape');['1','.','5','.'].forEach(key);expect(readout()).toHaveTextContent(/^1\.5$/);
  key('Escape');['1','E','-','2','Enter'].forEach(key);expect(readout()).toHaveTextContent(/^0\.01$/);
+});
+test('all thirteen visual styles and independent tone/motion choices preserve current calculation and history',()=>{
+ const show=HTMLDialogElement.prototype.showModal,close=HTMLDialogElement.prototype.close;
+ HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','')};
+ HTMLDialogElement.prototype.close=function(){this.removeAttribute('open');this.dispatchEvent(new Event('close'))};
+ try{
+  const first=render(<App/>);['2','Add','3','Equals'].forEach(click);expect(readout()).toHaveTextContent('5');
+  key('Escape');['5','5','/','-'].forEach(key);expect(readout()).toHaveTextContent('55÷−');
+  const choices=['Transit City','Tactical HUD','Street Hologram','Mechanical Core','Neon Arcade','Crystal Lab','Amber Signal','Runeglass','Infinity Field','Eclipse Ink','Ember Scroll','Crimson Storm','Crimson Iris'];
+  for(let i=0;i<choices.length;i++){
+    fireEvent.click(screen.getByRole('button',{name:/Choose visual theme, currently/}));
+    expect(screen.getByRole('dialog',{name:'Visual themes'})).toBeInTheDocument();
+    const dialog=screen.getByRole('dialog',{name:'Visual themes'});
+    expect(within(dialog).getAllByRole('button',{name:/^[A-M] · /})).toHaveLength(13);
+    fireEvent.click(within(dialog).getByRole('button',{name:new RegExp(choices[i])}));
+    expect(readout()).toHaveTextContent('55÷−');
+    expect(screen.getByRole('button',{name:/Recall result 5/})).toBeInTheDocument();
+  }
+  expect(screen.getByRole('main')).toHaveAttribute('data-look','iris');
+  click('Switch to light theme');expect(screen.getByRole('main')).toHaveAttribute('data-theme','light');
+  click('Background motion: System');expect(screen.getByRole('main')).toHaveAttribute('data-motion','on');
+  first.unmount();render(<App/>);expect(screen.getByRole('main')).toHaveAttribute('data-look','iris');expect(screen.getByRole('main')).toHaveAttribute('data-theme','light');expect(screen.getByRole('main')).toHaveAttribute('data-motion','on');expect(screen.getByRole('button',{name:/Recall result 5/})).toBeInTheDocument();
+ }finally{HTMLDialogElement.prototype.showModal=show;HTMLDialogElement.prototype.close=close}
+});
+test('invalid stored appearance preferences safely fall back to the original default',()=>{
+ localStorage.setItem('calcxg.look.v1','unknown');localStorage.setItem('calcxg.motion.v1','unknown');render(<App/>);expect(screen.getByRole('main')).toHaveAttribute('data-look','transit');expect(screen.getByRole('main')).toHaveAttribute('data-motion','system');
 });

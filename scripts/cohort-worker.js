@@ -4,6 +4,11 @@ const PREFIX = "calcxg-shell-";
 const CACHE = PREFIX + "1";
 const SHELL = __CALC_SHELL__;
 const INTEGRITY = __CALC_INTEGRITY__;
+const DEFERRED = __CALC_DEFERRED__;
+const DEFERRED_META='/__calcxg-deferred-v1__';
+const deferredPath=path=>/^\/theme-plates\/[a-z0-9-]+\.(?:webp|png|svg)$/.test(path);
+const deferredDigest=/^sha256-[A-Za-z0-9+/]{43}=$/;
+const deferredInflight=new Map();
 const assets = new Set(SHELL);
 const MAX_RETAINED_COHORTS=12,MAX_CLIENTS_PER_COHORT=1024,MAX_PATHS=2000;
 const appRoute=path=>path==='/'||path==='/index.html';
@@ -113,7 +118,7 @@ async function installStatus(source,hint){
  if(!html||!html.includes('name="calcxg-build" content="'+previous.slice(PREFIX.length)+'"'))return {build:VERSION,canInstall:false,reason:'retained',otherWindows:blockers};
  const candidate=await caches.open(CACHE);
  if(!(await Promise.all(SHELL.map(p=>candidate.match(p)))).every(Boolean))return {build:VERSION,canInstall:false,reason:'incomplete',otherWindows:blockers};
- const oldPaths=(await old.keys()).map(r=>new URL(r.url).pathname).filter(p=>p!==META);
+ const oldPaths=(await old.keys()).map(r=>new URL(r.url).pathname).filter(p=>p!==META&&p!==DEFERRED_META);
  if(oldPaths.length>MAX_PATHS||new Set(oldPaths).size!==oldPaths.length||!oldPaths.includes('/index.html')||!hasEntry(oldPaths))return {build:VERSION,canInstall:false,reason:'retained',otherWindows:blockers};
  return {build:VERSION,canInstall:true,otherWindows:blockers,previous,oldPaths};
 }
@@ -161,6 +166,10 @@ self.addEventListener("install", event => event.waitUntil((async()=>{
   const page=await verifiedPage();
   await cache.addAll(SHELL.filter(p=>p!=='/index.html').map(path=>new Request(path,{cache:'reload',credentials:'omit',redirect:'error',integrity:INTEGRITY[path]})));
   await cache.put('/index.html',page);
+  // Optional art is authenticated by the release, but downloaded only when
+  // selected. Preserve the mapping with its own immutable cohort for future
+  // old windows, including after a repeated Force and worker restart.
+  await cache.put(DEFERRED_META,new Response(JSON.stringify(DEFERRED),{headers:{'Content-Type':'application/json'}}));
  }catch(error){await caches.delete(CACHE);throw error;}
 })()));
 self.addEventListener("activate", event => event.waitUntil((async()=>{
@@ -179,6 +188,33 @@ self.addEventListener("activate", event => event.waitUntil((async()=>{
   if(previous.length===0&&!(await caches.keys()).some(k=>k.startsWith('workbox-precache-')))await self.clients.claim();
  }
 })()));
+async function deferredManifest(name){
+ if(name===CACHE)return DEFERRED;
+ try{
+  if(!(await caches.has(name)))return null;
+  const c=await caches.open(name),r=await c.match(DEFERRED_META);if(!r)return {};
+  const raw=await r.text();if(raw.length>24000)throw Error('manifest too large');
+  const m=JSON.parse(raw),keys=Object.keys(m);if(!m||Array.isArray(m)||keys.length>64||keys.some(p=>!deferredPath(p)||!deferredDigest.test(m[p]??'')))throw Error('invalid deferred manifest');
+  return m;
+ }catch{return null;}
+}
+async function verifiedDeferred(name,path){
+ if(!name||!(await caches.has(name)))return badShell();
+ const c=await caches.open(name),cached=await c.match(path);if(cached)return cached;
+ const manifest=await deferredManifest(name),integrity=manifest?.[path];
+ if(!deferredDigest.test(integrity??''))return badShell();
+ const key=name+' '+path;let pending=deferredInflight.get(key);
+ if(!pending){
+  pending=(async()=>{try{
+    const response=await fetch(new Request(path,{cache:'reload',credentials:'omit',redirect:'error',integrity}));
+    if(!response.ok||!/^image\//i.test(response.headers.get('Content-Type')??''))return badShell();
+    try{await c.put(path,response.clone());}catch{/* optional art can still display online if storage quota is exhausted */}
+    return response;
+   }catch{return badShell();}})();
+  deferredInflight.set(key,pending);pending.finally(()=>deferredInflight.delete(key));
+ }
+ return (await pending).clone();
+}
 self.addEventListener("fetch", event => {
  const request=event.request,url=new URL(request.url);
  if(request.method!=='GET'||url.origin!==self.location.origin||request.headers.has('Range'))return;
@@ -186,6 +222,14 @@ self.addEventListener("fetch", event => {
  if(url.pathname==='/version.json'||url.pathname==='/service-worker.js'||url.pathname.startsWith('/.netlify/')||url.pathname.startsWith('/api/'))return;
  const navigate=request.mode==='navigate'&&appRoute(url.pathname);
  const path=navigate?'/index.html':url.pathname;
+ if(!navigate&&deferredPath(path)){
+  event.respondWith((async()=>{
+   const x=await loadTransition();
+   if(x?.phase==='invalid'||x?.phase==='pending')return badShell();
+   const name=!x||x.newClients.includes(event.clientId)?CACHE:await resolveLegacy(x.previous,event.clientId);
+   return verifiedDeferred(name,path);
+  })());return;
+ }
  if(!navigate&&!assets.has(path)){
   event.respondWith((async()=>{
    const x=await loadTransition();

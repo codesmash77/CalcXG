@@ -258,58 +258,109 @@ body,button{font-family:var(--calc-type)}
 .calculator-shell[data-theme=light] .calculator-hint button:last-child{color:#4b355e}
 .calculator-shell[data-theme=light] :focus-visible{outline-color:#5b3480}
 
-/* Night District — original procedural skyline, rain and reflection artwork.
-   Two decorative composited layers; no scripts, external images or pointer capture. */
-:root{--calc-bg:#080e14;--calc-panel:#111a23;--calc-edge:#405563;--calc-ink:#ebf5f5;--calc-mint:#73f3e6;--calc-violet:#ffb17c;--calc-key:#1d2d37;--calc-operator:#33251f;--calc-display:#0c252b;--calc-grid:#79dae70c;--district-hud:#64d5de;--district-amber:#ffc26e;--district-rust:#e7835a}
-.calculator-shell{position:relative;isolation:isolate;background:radial-gradient(ellipse at 30% 10%,#13353e66,transparent 48%),radial-gradient(ellipse at 90% 40%,#48291c50,transparent 45%),var(--calc-bg)}
-.calculator-shell::before,.calculator-shell::after{content:"";position:fixed;pointer-events:none;z-index:-1}
-.calculator-shell::before{inset:0;background:url("/calc-night-district.svg") center center/cover no-repeat;opacity:.88}
-.calculator-shell::after{inset:-140px 0;background:url("/calc-district-rain.svg") 0 0/240px 140px repeat;opacity:.42;animation:district-rain 2.4s linear infinite}
-@keyframes district-rain{from{transform:translateY(0)}to{transform:translateY(140px)}}
-.calculator,.calculator-history{position:relative;min-width:0;background:linear-gradient(140deg,#1e303cee,#121d27f5 48%,#0e1820f9);border-color:var(--calc-edge);border-radius:4px 18px 4px 18px;box-shadow:inset 0 1px 0 #7de0e22a,0 22px 55px #02080cbb,0 0 32px #2cbbd018}
-.calculator::before,.calculator-history::before{content:"";position:absolute;top:-1px;left:16px;width:72px;height:2px;background:linear-gradient(90deg,var(--district-hud),transparent);pointer-events:none}
-.calculator::after,.calculator-history::after{content:"";position:absolute;right:14px;bottom:-1px;width:58px;height:2px;background:linear-gradient(90deg,transparent,var(--district-rust));pointer-events:none}
-.calculator-header h1{font-weight:750;letter-spacing:.035em}
-.calculator-header h1 span{color:var(--district-hud);text-shadow:0 0 16px #76f9ef39}
-.calculator-eyebrow{color:#8fb5c0;letter-spacing:.17em}
-.calculator-display{position:relative;overflow:hidden;border-color:#3b7680;border-radius:4px 15px 4px 15px;background:repeating-linear-gradient(0deg,transparent 0 6px,#8ffff00c 7px),linear-gradient(145deg,var(--calc-display),#081921);box-shadow:inset 0 0 28px #3ec6d111,0 0 12px #3dd3d219}
-.calculator-display::after{content:"";position:absolute;left:0;right:0;top:0;height:1px;background:linear-gradient(90deg,transparent,#9bf9e9b0,transparent);pointer-events:none;opacity:.25;animation:district-sweep 5.2s linear infinite}
-@keyframes district-sweep{from{transform:translateY(0);opacity:.07}20%,70%{opacity:.26}to{transform:translateY(145px);opacity:0}}
-.calculator-readout{color:#d6fff6;text-shadow:0 0 18px #43e7d223}
-.readout-label,.calculator-swipe-hint{color:#9cdad4}.readout-label span:last-child{color:var(--district-hud)}
-.key{border-radius:3px 10px 3px 10px;background:linear-gradient(135deg,#2b414b,var(--calc-key) 62%);border-color:#4c6874;color:var(--calc-ink);box-shadow:0 2px 0 #050d13,inset 0 1px 0 #b7eff214}
-.key--operator{background:linear-gradient(135deg,#453027,var(--calc-operator));border-color:#946345;color:var(--calc-violet)}
-.key--equals{background:linear-gradient(140deg,#ffe69b,var(--district-amber));border-color:#ffe39c;color:#2a1b0e;box-shadow:0 2px 0 #9b692f,0 0 20px #eaa55036}
-.segmented{background:#0b1720;border-color:#415866;border-radius:3px 10px 3px 10px}
-.segmented button{border-radius:2px 7px 2px 7px;color:#c9dce0}
-.segmented button[aria-pressed=true]{background:#173f46;color:#b5f6ed;border-color:#4d999d}
-.guide-trigger,.history-jump,.history-clear{border-color:#6c8990;color:#bbede9;border-radius:3px 8px 3px 8px}
-.guide-trigger:hover,.history-jump:hover,.calculator-hint button:hover{background:#254249}
-.history-item{background:#172830;border-color:#416270;color:var(--calc-ink);border-radius:3px 10px 3px 10px}
+/* Transit City: two original architectural panoramas, layered traffic and rain.
+   All decorative layers are isolated, composited and noninteractive. */
+:root{--calc-bg:#06111b;--calc-panel:#102331;--calc-edge:#274b5a;--calc-ink:#effbff;--calc-mint:#69f9e8;--calc-violet:#ffc486;--calc-key:#102834;--calc-operator:#302721;--calc-display:#061f2a;--district-hud:#62f5ee;--district-amber:#ffbf71;--district-rust:#f67568;--district-trail:#94fff4;--district-vehicle:#effdff;--district-sky:url("/theme-plates/transit-dark-75a127.webp")}
+.calculator-shell{position:relative;isolation:isolate;background:var(--calc-bg);color:var(--calc-ink);gap:1.15rem;padding-top:clamp(1rem,4vw,3rem)}
+.calculator-shell::before,.calculator-shell::after{display:none!important}
+.district-scene{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:var(--calc-bg);contain:paint;isolation:isolate}
+.district-skyline{position:absolute;inset:-3%;background-image:var(--district-sky);background-position:center center;background-size:cover;animation:district-drift 18s ease-in-out infinite alternate;will-change:transform}
+@keyframes district-drift{from{transform:translate3d(-1%,0,0) scale(1.015)}to{transform:translate3d(1%,-1%,0) scale(1.045)}}
+.district-atmosphere{position:absolute;inset:0;background:linear-gradient(100deg,transparent 0 18%,#64dff022 30%,transparent 42% 100%);background-size:220% 100%;animation:district-atmosphere 9s linear infinite;mix-blend-mode:screen}
+@keyframes district-atmosphere{from{background-position:190% 0}to{background-position:-120% 0}}
+.district-train,.district-courier{position:absolute;left:0;width:clamp(138px,21vw,340px);height:14px;transform:translate3d(-110%,0,0);will-change:transform;filter:drop-shadow(0 0 8px var(--district-trail));background:linear-gradient(90deg,transparent,var(--district-trail) 32%,var(--district-vehicle) 88%,var(--district-rust));border-radius:0 82% 22% 0}
+.district-train::before,.district-courier::before{content:"";position:absolute;right:7%;top:-5px;width:38%;height:9px;background:var(--district-vehicle);clip-path:polygon(10% 0,78% 0,100% 100%,0 100%);border-bottom:3px solid var(--district-rust)}
+.district-train--one{top:60%;animation:district-transit 5.8s linear -2s infinite}
+.district-train--two{top:67%;height:10px;animation:district-transit-reverse 7.1s linear -4s infinite;background:linear-gradient(90deg,var(--district-rust),var(--district-amber) 14%,var(--district-trail) 55%,transparent)}
+.district-train--two::before{left:7%;right:auto}
+@keyframes district-transit{from{transform:translate3d(-115%,0,0)}to{transform:translate3d(calc(100vw + 115%),0,0)}}
+@keyframes district-transit-reverse{from{transform:translate3d(calc(100vw + 115%),0,0)}to{transform:translate3d(-115%,0,0)}}
+.district-courier{width:clamp(90px,12vw,185px);height:7px;border-radius:0 90% 25% 0}
+.district-courier--one{top:35%;animation:district-fly 5.2s linear -2.1s infinite}
+.district-courier--two{top:79%;height:9px;animation:district-fly 6.8s linear -5s infinite;opacity:.82}
+@keyframes district-fly{from{transform:translate3d(-120%,85px,0) scale(.85)}to{transform:translate3d(calc(100vw + 120%),-85px,0) scale(1.12)}}
+.district-rainfall{position:absolute;inset:-180px -150px 0;background-image:url("/calc-district-rain.svg");background-repeat:repeat;background-size:240px 140px;opacity:.66;animation:district-rainflow 1.8s linear infinite;will-change:transform}
+@keyframes district-rainflow{from{transform:translate3d(0,0,0)}to{transform:translate3d(-240px,140px,0)}}
+.calculator,.calculator-history{position:relative;min-width:0;background:linear-gradient(140deg,#102634f7,#0b1a26fa 58%,#09151efc);border:1px solid #396274;border-radius:8px 22px 8px 22px;box-shadow:0 22px 55px #02090fe8,inset 0 1px 0 #73e7ed22,0 0 26px #13b3db22;padding:clamp(.85rem,2vw,1.25rem)}
+.calculator::before,.calculator-history::before{content:"";position:absolute;top:-1px;left:18px;width:102px;height:2px;background:linear-gradient(90deg,var(--district-hud),transparent);pointer-events:none}
+.calculator::after,.calculator-history::after{content:"";position:absolute;right:14px;bottom:-1px;width:73px;height:2px;background:linear-gradient(90deg,transparent,var(--district-rust));pointer-events:none}
+.calculator-header h1{font-weight:760;letter-spacing:.035em}
+.calculator-header h1 span{color:var(--district-hud);text-shadow:0 0 14px #57f9ef55}
+.calculator-eyebrow{color:#a1c8d1;letter-spacing:.17em}
+.calculator-display{position:relative;overflow:hidden;border-color:#3d8792;border-radius:6px 16px 6px 16px;background:repeating-linear-gradient(0deg,transparent 0 10px,#81fff309 11px),linear-gradient(135deg,#12303e,#061821);box-shadow:inset 0 0 24px #37d7df19}
+.calculator-display::after{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:linear-gradient(90deg,transparent,var(--district-hud),transparent);pointer-events:none;opacity:.55;animation:district-sweep 3.7s linear infinite}
+@keyframes district-sweep{from{transform:translateY(0);opacity:.12}20%,70%{opacity:.54}to{transform:translateY(145px);opacity:0}}
+.calculator-readout{color:#e3fff7;text-shadow:0 0 16px #43e7d244}
+.readout-label,.calculator-swipe-hint{color:#b0e7e3}.readout-label span:last-child{color:var(--district-hud)}
+.key{border-radius:5px 12px 5px 12px;background:linear-gradient(145deg,#1b3947,var(--calc-key) 63%);border-color:#427383;color:var(--calc-ink);box-shadow:0 2px 0 #030c14,inset 0 1px 0 #9ed9df15}
+.key--operator{background:linear-gradient(145deg,#3a2b26,var(--calc-operator));border-color:#9e6b51;color:var(--calc-violet)}
+.key--equals{background:linear-gradient(140deg,#ffe3a0,var(--district-amber));border-color:#ffe3a0;color:#30180c;box-shadow:0 2px 0 #8c5832,0 0 18px #f98e4650}
+.segmented{background:#081820;border-color:#3c6370;border-radius:4px 12px 4px 12px}
+.segmented button{border-radius:3px 9px 3px 9px;color:#c1dce0}
+.segmented button[aria-pressed=true]{background:#16424a;color:#a9fff4;border-color:#55a5a7}
+.guide-trigger,.history-jump,.history-clear{border-color:#5d8490;color:#c1f8f0;border-radius:5px 11px 5px 11px}
+.guide-trigger:hover,.history-jump:hover,.calculator-hint button:hover{background:#254858}
+.calc-update-strip{display:flex;justify-content:flex-end;gap:.45rem;align-items:center;flex-wrap:wrap;margin-bottom:.5rem}
+.motion-toggle{display:inline-flex;gap:.35rem;align-items:center;font-size:.74rem;min-height:36px}
+.motion-indicator{color:var(--district-hud)}
+.calculator-shell[data-motion=still] .motion-indicator{opacity:.45}
+.history-item{background:#132c3a;border-color:#426c79;color:var(--calc-ink);border-radius:5px 12px 5px 12px}
 .history-item strong,.calculator-guide dt,.calculator-guide :is(kbd,code){color:var(--calc-mint)}
-.calculator-hint{background:#1d2c36;border-color:#4b6774;color:#cadae0}
-.calculator-hint button{color:#bbede9;border-color:#6c8990}
-.calculator-guide,.safe-update-dialog{background:#17252e;border-color:#557b82;color:var(--calc-ink)}
-.safe-update-dialog button{background:#263d46;color:#d9f8f6;border-color:#68939a}
-.calculator-error{color:#ffaaaa}
-.calculator-shell :focus-visible{outline-color:#ffce82}
-@media(hover:hover){.key:hover{border-color:var(--district-hud);filter:brightness(1.1)}.key--operator:hover{border-color:var(--district-rust)}.key--equals:hover{box-shadow:0 2px 0 #9b692f,0 0 24px #ffc26e55}}
-@media(prefers-reduced-motion:reduce){.calculator-shell::after,.calculator-display::after{animation:none;transform:none}.calculator-display::after{opacity:0}}
-/* Day District: warm steel, copper controls and deep petrol readout, not white-purple. */
-.calculator-shell[data-theme=light]{--calc-bg:#d4d8d4;--calc-panel:#e7e8db;--calc-ink:#26363a;--calc-edge:#849a9e;--calc-key:#cad7d6;--calc-operator:#e1cec0;--calc-violet:#773a26;--calc-mint:#216b69;--calc-display:#d6eeea;--district-hud:#126e73;--district-amber:#eab466;--district-rust:#a74c32;background:radial-gradient(ellipse at 30% 10%,#becfcb,transparent 48%),radial-gradient(ellipse at 90% 40%,#e3b79b88,transparent 45%),var(--calc-bg)}
-.calculator-shell[data-theme=light]::before{opacity:.28;filter:sepia(.4) contrast(.72) brightness(1.3)}
-.calculator-shell[data-theme=light]::after{opacity:.28}
-.calculator-shell[data-theme=light] :is(.calculator,.calculator-history){background:linear-gradient(140deg,#e4ece9f7,#eee5d6f7);box-shadow:0 18px 40px #293a3b33,inset 0 1px 0 #fff7;border-color:var(--calc-edge)}
-.calculator-shell[data-theme=light] :is(.calculator-header h1 span,.calculator-readout,.readout-label,.readout-label span:last-child,.history-item strong,.calculator-guide dt,.calculator-guide :is(kbd,code),.calculator-swipe-hint){color:#205b5d;text-shadow:none}
-.calculator-shell[data-theme=light] .calculator-display{background:linear-gradient(140deg,#e2f2ec,var(--calc-display));border-color:#6a9a9e}
-.calculator-shell[data-theme=light] :is(.calculator-eyebrow,.calculator-help,.calculator-history>p,.calculator-science p,.calculator-guide dd,.history-item small){color:#415e62}
-.calculator-shell[data-theme=light] .key:not(.key--equals):not(.key--operator){background:linear-gradient(140deg,#edf3ed,var(--calc-key));color:var(--calc-ink);border-color:#849a9e;box-shadow:0 2px 0 #8fa2a3}
-.calculator-shell[data-theme=light] .key--operator{background:linear-gradient(140deg,#f4e3cf,var(--calc-operator));color:var(--calc-violet);border-color:#b58a71;box-shadow:0 2px 0 #ac8e7e}
-.calculator-shell[data-theme=light] .key--equals{background:var(--district-amber);border-color:#b98543;color:#3b2813;box-shadow:0 2px 0 #987441}
-.calculator-shell[data-theme=light] :is(.segmented,.history-item,.calculator-hint,.calculator-help kbd,.safe-update-dialog button){background:#dce4df;color:var(--calc-ink);border-color:var(--calc-edge)}
-.calculator-shell[data-theme=light] .segmented button[aria-pressed=true]{background:#b2d7d2;color:#204a4d;border-color:#6f9b9c}
-.calculator-shell[data-theme=light] :is(.guide-trigger,.history-jump,.history-clear,.calculator-hint button,.safe-update-dialog button){color:#604132;border-color:#aa8a6e}
-.calculator-shell[data-theme=light] :is(.guide-trigger:hover,.history-jump:hover,.calculator-hint button:hover){background:#e6d6c5}
-.calculator-shell[data-theme=light] .calculator-hint button:last-child{color:#604132}
-.calculator-shell[data-theme=light] .calculator-error{color:#963f37}
-.calculator-shell[data-theme=light] :focus-visible{outline-color:#8f4828}
+.calculator-hint{background:#18323e;border-color:#4e7380;color:#d1e5ed}
+.calculator-hint button{color:#c1f8f0;border-color:#5d8490}
+.calculator-guide,.safe-update-dialog{background:#102733;border-color:#5d8490;color:var(--calc-ink)}
+.safe-update-dialog button{background:#1a3b48;color:#d9f8f6;border-color:#68939a}
+.calculator-error{color:#ffb1b1}
+.calculator-shell :focus-visible{outline-color:#ffd099}
+@media(hover:hover){.key{transition:transform 120ms ease,filter 150ms ease,box-shadow 120ms ease}.key:hover{border-color:var(--district-hud);filter:brightness(1.13);transform:translateY(-1px)}.key--operator:hover{border-color:var(--district-rust)}.key--equals:hover{box-shadow:0 2px 0 #8c5832,0 0 26px #f98e4675}.key:active{transform:translateY(2px)}}
+/* Ivory transit: a distinct bright city, crisp white surfaces and vermilion controls. */
+.calculator-shell[data-theme=light]{--calc-bg:#bfd8df;--calc-panel:#f7fcfc;--calc-ink:#142e3b;--calc-edge:#62818d;--calc-key:#f7fcfd;--calc-operator:#e0eff2;--calc-violet:#125363;--calc-mint:#076b76;--calc-display:#e4f4f4;--district-hud:#087f88;--district-amber:#c03936;--district-rust:#d1453b;--district-trail:#067c8a;--district-vehicle:#fff;--district-sky:url("/theme-plates/transit-light-f730c1.webp");background:var(--calc-bg)}
+.calculator-shell[data-theme=light] .district-atmosphere{mix-blend-mode:multiply;background:linear-gradient(100deg,transparent 0 18%,#e5955540 30%,transparent 42% 100%);background-size:220% 100%}
+.calculator-shell[data-theme=light] .district-rainfall{opacity:.47;filter:brightness(.48) saturate(1.4)}
+.calculator-shell[data-theme=light] .district-train,.calculator-shell[data-theme=light] .district-courier{filter:drop-shadow(0 4px 3px #20424a60)}
+.calculator-shell[data-theme=light] :is(.calculator,.calculator-history){background:linear-gradient(140deg,#fffffffa,#f0f8fafb);border-color:#668a98;box-shadow:0 17px 48px #1d46536e,inset 0 1px 0 #fff}
+.calculator-shell[data-theme=light] :is(.calculator-header h1 span,.calculator-readout,.readout-label,.readout-label span:last-child,.history-item strong,.calculator-guide dt,.calculator-guide :is(kbd,code),.calculator-swipe-hint){color:#075966;text-shadow:none}
+.calculator-shell[data-theme=light] .calculator-display{background:repeating-linear-gradient(0deg,transparent 0 8px,#207c8810 9px),linear-gradient(140deg,#f0fbfa,#d4edee);border-color:#4a8b95;box-shadow:inset 0 0 22px #05667712}
+.calculator-shell[data-theme=light] :is(.calculator-eyebrow,.calculator-help,.calculator-history>p,.calculator-science p,.calculator-guide dd,.history-item small){color:#284e5c}
+.calculator-shell[data-theme=light] .key:not(.key--equals):not(.key--operator){background:#fbfefe;color:var(--calc-ink);border-color:#7fa0a9;box-shadow:0 2px 0 #78939b}
+.calculator-shell[data-theme=light] .key--operator{background:#e0f0f2;color:#104e5c;border-color:#6699a1;box-shadow:0 2px 0 #5b8b95}
+.calculator-shell[data-theme=light] .key--equals{background:linear-gradient(145deg,#ce4b40,#b4292b);border-color:#a82f29;color:white;box-shadow:0 2px 0 #7c2321,0 0 16px #ce4b4040}
+.calculator-shell[data-theme=light] :is(.segmented,.history-item,.calculator-hint,.calculator-help kbd,.safe-update-dialog button){background:#f1f9fa;color:var(--calc-ink);border-color:#769aa4}
+.calculator-shell[data-theme=light] .segmented button[aria-pressed=true]{background:#086d78;color:#fff;border-color:#075962}
+.calculator-shell[data-theme=light] :is(.guide-trigger,.history-jump,.history-clear,.calculator-hint button,.safe-update-dialog button){color:#164f5d;border-color:#6c919b}
+.calculator-shell[data-theme=light] :is(.guide-trigger:hover,.history-jump:hover,.calculator-hint button:hover){background:#d9eef1}
+.calculator-shell[data-theme=light] .calculator-hint button:last-child{color:#134f5c}
+.calculator-shell[data-theme=light] .calculator-error{color:#a62c30}
+.calculator-shell[data-theme=light] :focus-visible{outline-color:#ba3437}
+@media(max-width:600px){.calculator-shell{padding:.9rem .7rem;gap:.8rem}.district-skyline{background-position:63% center}.district-train--one{top:62%}.district-courier--one{top:8%}.calc-update-strip{margin-bottom:.4rem}.motion-toggle{min-height:38px}.calculator,.calculator-history{padding:.8rem}}
+/* Explicit On overrides OS reduction; System follows it. Still keeps the city.
+   None of these choices affects the keypad, calculations, history or scroll. */
+.calculator-shell[data-motion=still] .district-scene>div,.calculator-shell[data-motion=still] .calculator-display::after{animation:none}
+@media(prefers-reduced-motion:reduce){.calculator-shell:not([data-motion=on]) .district-scene>div,.calculator-shell:not([data-motion=on]) .calculator-display::after{animation:none}.calculator-shell:not([data-motion=on]) .district-courier,.calculator-shell:not([data-motion=on]) .district-train{transform:translateX(50vw);opacity:.65}.calculator-shell:not([data-motion=on]) .calculator-display::after{opacity:0}}
+.calculator-shell[data-motion=still] .district-train,.calculator-shell[data-motion=still] .district-courier{transform:translateX(50vw);opacity:.65}
+
+/* Individually moving original holographic projection and transit vehicles.
+   This is a live scene, not a static camera zoom: layers have independent
+   trajectories, speeds, pulses, rain and foreground depth. */
+.district-hologram{position:absolute;top:19%;right:7%;width:clamp(70px,13vw,210px);aspect-ratio:1;display:grid;place-items:center;opacity:.64;filter:drop-shadow(0 0 8px var(--district-hud));animation:district-holo-pulse 3.7s ease-in-out infinite;mix-blend-mode:screen}
+.district-hologram svg{width:100%;height:100%;fill:none;stroke:var(--district-hud);stroke-width:1.5;stroke-dasharray:8 3;animation:district-holo-orbit 9s linear infinite}
+@keyframes district-holo-orbit{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes district-holo-pulse{0%,100%{transform:translateY(0);opacity:.38}45%{transform:translateY(-12px);opacity:.84}75%{transform:translateY(3px);opacity:.62}}
+.district-train,.district-courier{background:linear-gradient(90deg,transparent,var(--district-trail) 40%,var(--district-vehicle) 95%);height:3px}
+.district-train::before,.district-courier::before{top:-15px;right:0;width:clamp(65px,10vw,144px);height:29px;background:url("/calc-transit-vehicle.svg") center/contain no-repeat;clip-path:none;border:0}
+.district-train--two{height:2px;background:linear-gradient(90deg,var(--district-vehicle),var(--district-amber) 24%,transparent)}
+.district-train--two::before{right:auto;left:0;transform:scaleX(-1)}
+.district-courier{height:2px;opacity:.9}
+.district-courier::before{top:-8px;width:clamp(40px,5vw,88px);height:17px}
+.calculator-shell[data-theme=light] .district-hologram{mix-blend-mode:multiply;filter:drop-shadow(0 0 6px #15c7e0);opacity:.8}
+.calculator-shell[data-theme=light] .district-hologram svg{stroke:#007286}
+.calculator-shell[data-motion=still] .district-hologram svg{animation:none}
+@media(prefers-reduced-motion:reduce){.calculator-shell:not([data-motion=on]) .district-hologram svg{animation:none}}
+@media(max-width:600px){.district-skyline{background-position:68% center}.district-hologram{top:4%;right:0;opacity:.62}.district-courier--one{top:7%}.district-rainfall{opacity:.65}}
+
+/* Only meaningful scroll has a top action; the root is not a fake Back route. */
+.calc-scroll-top{position:fixed;bottom:max(12px,env(safe-area-inset-bottom));right:max(12px,env(safe-area-inset-right));z-index:5;width:46px;height:46px;display:grid;place-content:center;gap:0;background:#0b2734ed;color:#c9fff6;border:1px solid #64d6db;border-radius:8px 15px 8px 15px;box-shadow:0 5px 17px #00142170;font-family:var(--calc-type);line-height:1;cursor:pointer}
+.calc-scroll-top span{font-size:19px;line-height:1}
+.calc-scroll-top small{font-size:10px;font-weight:700;letter-spacing:.08em}
+.calculator-shell[data-theme=light] .calc-scroll-top{background:#f6fffff5;color:#075966;border-color:#087a88;box-shadow:0 4px 15px #153b4960}
+@media(max-width:600px){.calculator-shell{padding-bottom:68px}.calc-scroll-top{right:max(6px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));width:44px;height:44px}}

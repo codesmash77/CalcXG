@@ -19,10 +19,13 @@ function walk(dir){
 }
 walk('build');
 if(!paths.includes('/index.html')||!paths.some(path=>/^\/assets\/index-[\w-]+\.js$/.test(path)))throw Error('Missing immutable entry');
-const integrity=Object.fromEntries(paths.map(path=>[path,'sha256-'+createHash('sha256').update(readFileSync('build'+path)).digest('base64')]));
+const deferredPaths=paths.filter(path=>path.startsWith('/theme-plates/'));
+const shellPaths=paths.filter(path=>!path.startsWith('/theme-plates/'));
+const hashes=items=>Object.fromEntries(items.map(path=>[path,'sha256-'+createHash('sha256').update(readFileSync('build'+path)).digest('base64')]));
+const integrity=hashes(shellPaths),deferred=hashes(deferredPaths);
 let worker=readFileSync('scripts/cohort-worker.js','utf8');
 const versionLine=/^(const CACHE = PREFIX \+ )"1";$/m;
 if(!versionLine.test(worker))throw Error('Missing cache marker');
-worker=worker.replace(versionLine,`$1"${release}";`).replace('__CALC_SHELL__',JSON.stringify(paths)).replace('__CALC_INTEGRITY__',JSON.stringify(integrity)).replace('__CALC_NETLIFY_NOTE__',JSON.stringify(''));
+worker=worker.replace(versionLine,`$1"${release}";`).replace('__CALC_SHELL__',JSON.stringify(shellPaths)).replace('__CALC_INTEGRITY__',JSON.stringify(integrity)).replace('__CALC_DEFERRED__',JSON.stringify(deferred)).replace('__CALC_NETLIFY_NOTE__',JSON.stringify(''));
 writeFileSync('build/service-worker.js',worker);
-console.log('Verified immutable CalcXG shell',release,paths.length,'assets');
+console.log('Verified immutable CalcXG shell',release,shellPaths.length,'core assets,',deferredPaths.length,'lazy verified theme plates');
