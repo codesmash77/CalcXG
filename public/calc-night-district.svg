@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+<defs>
+ <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#060b13"/><stop offset=".58" stop-color="#15232c"/><stop offset="1" stop-color="#0a1118"/></linearGradient>
+ <radialGradient id="cyan"><stop stop-color="#20d4dc" stop-opacity=".33"/><stop offset=".68" stop-color="#168f9c" stop-opacity=".09"/><stop offset="1" stop-color="#168f9c" stop-opacity="0"/></radialGradient>
+ <radialGradient id="copper"><stop stop-color="#fc7545" stop-opacity=".29"/><stop offset="1" stop-color="#fc7545" stop-opacity="0"/></radialGradient>
+ <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#0a2026"/><stop offset="1" stop-color="#04070c"/></linearGradient>
+ <linearGradient id="reflection" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#6af5ef" stop-opacity=".32"/><stop offset="1" stop-color="#6af5ef" stop-opacity="0"/></linearGradient>
+ <linearGradient id="redReflection" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ff7846" stop-opacity=".34"/><stop offset="1" stop-color="#ff7846" stop-opacity="0"/></linearGradient>
+ <pattern id="windows" width="28" height="27" patternUnits="userSpaceOnUse"><path d="M5 5h9v2H5zM18 5h3v2h-3zM5 11h9v2H5z" fill="#6cb5bd" opacity=".43"/></pattern>
+ <pattern id="warmWindows" width="33" height="36" patternUnits="userSpaceOnUse"><path d="M4 6h6v3H4zM16 6h9v3h-9zM16 14h9v2h-9z" fill="#ff9758" opacity=".4"/></pattern>
+ <pattern id="fineGrid" width="72" height="72" patternUnits="userSpaceOnUse"><path d="M72 0H0v72" fill="none" stroke="#94bcc5" stroke-opacity=".075"/></pattern>
+</defs>
+<path fill="url(#sky)" d="M0 0h1440v900H0z"/>
+<ellipse cx="310" cy="470" rx="640" ry="420" fill="url(#cyan)"/>
+<ellipse cx="1180" cy="390" rx="570" ry="380" fill="url(#copper)"/>
+<path d="M0 0h1440v900H0z" fill="url(#fineGrid)" opacity=".75"/>
+<!-- Distant roof silhouettes and antennae -->
+<g fill="#101b25" stroke="#24404a" stroke-width="1">
+ <path d="M0 455h80v-76h54v-42h55v92h34v-61h41v-35h38v91h38v-124h62v126h38v-54h74v60h32v-89h72v115h49v-79h38v-41h43v68h65v-25h58v-74h67v125h41v-69h36v-34h61v87h26v-122h67v28h34v75h56v-63h85v151H0z"/>
+ <path d="M146 338v-68m255 27v-58m178 100v-72m174 67v-52m388 18v-95m92 123v-49" fill="none" stroke="#52838b" stroke-opacity=".5"/>
+</g>
+<g fill="#081119" stroke="#283844" stroke-width="2">
+ <path d="M0 150h120v43h36v441H0z"/>
+ <path d="M184 298h91v-78h145v411H174z"/>
+ <path d="M438 410h124v220H425z"/>
+ <path d="M1015 273h70v-59h133v417h-210z"/>
+ <path d="M1252 110h107v45h81v480h-203V175h15z"/>
+ <path d="M804 477h121v160H793z"/>
+</g>
+<g fill="url(#windows)"><path d="M12 201h121v400H12zM197 321h195v275H197zM447 421h105v190H447zM1041 292h156v312h-156zM1278 173h146v436h-146zM820 496h90v100h-90z"/></g>
+<g fill="url(#warmWindows)"><path d="M275 236h128v161H275zM1263 135h80v380h-80zM1019 282h39v322h-39z"/></g>
+<g fill="none">
+ <path d="M0 150h120v43h36v441" stroke="#54d8df" stroke-opacity=".65" stroke-width="3"/>
+ <path d="M187 297h87v-74h144" stroke="#e16d46" stroke-opacity=".76" stroke-width="3"/>
+ <path d="M1015 273h70v-59h133" stroke="#ef7651" stroke-opacity=".7" stroke-width="3"/>
+ <path d="M1252 110h107v45h81" stroke="#66d7e0" stroke-opacity=".54" stroke-width="3"/>
+ <path d="M275 223v-54m-10 0h22M1321 109V41m-8 0h17" stroke="#9fdacf" stroke-opacity=".6"/>
+</g>
+<!-- Original angular signage, no game symbols or borrowed text. -->
+<g stroke-width="2" fill="#11262c">
+ <path d="M20 278h86v66H8v-54z" stroke="#68eee3"/>
+ <path d="M1201 410h-93l-12 12v58h105z" stroke="#fe8150" fill="#291b20"/>
+ <path d="M1375 252h48v112h-48z" stroke="#e0aa66" fill="#231d1e"/>
+</g>
+<g fill="none" stroke-linecap="square"><path d="M29 299h46m-46 13h56m-56 13h30" stroke="#85eee5" stroke-width="3"/><path d="M1112 435h70m-70 13h50m-50 12h58" stroke="#ff9061" stroke-width="3"/><path d="M1387 273h23m-23 15h23m-23 15h23m-23 15h23m-23 15h23" stroke="#fec47a" stroke-width="3"/></g>
+<path d="M0 611h1440v289H0z" fill="url(#ground)"/>
+<g fill="url(#reflection)"><path d="M89 615h12l-15 285H29zM208 616h17l131 284H170zM1287 615h13l90 285h-84zM560 615h13l-47 285h-37z"/></g>
+<g fill="url(#redReflection)"><path d="M1150 615h28l-48 285h-116zM309 615h15l107 285h-93zM1394 612h28l18 288h-78z"/></g>
+<g stroke="#5b8790" opacity=".2" fill="none"><path d="M0 658h1440M0 714h1440M0 793h1440M0 897h1440M720 614L0 900M720 614l1440 286M720 614L370 900m350-286 370 286m-370-286v286"/></g>
+<path d="M0 605h1440M44 620h320m680 0h330" stroke="#76e0db" stroke-opacity=".26" fill="none" stroke-width="2"/>
+<!-- Deliberately minimal HUD edge geometry -->
+<g fill="none" stroke="#80d7df" stroke-opacity=".48" stroke-width="1.5">
+ <path d="M36 44h164m-164 0v75M1404 44h-164m164 0v75M36 856h164m-164 0v-75M1404 856h-164m164 0v-75"/>
+ <path d="M36 184h30m-30 8h15m-15 8h22m1368-16h-30m30 8h-15m15 8h-22"/>
+</g>
+</svg>

@@ -38,3 +38,5 @@ Tests cover evaluator behavior, editing after a result, error recovery, keypad a
 On touch screens, swipe an unfinished expression left or right to remove its last entry. Taps, vertical page swipes, pinch zoom and finished-result selection/copy keep their native behavior. The regular Backspace key remains available.
 
 Self-hosted OFL Saira Semi Condensed and JetBrains Mono give the console distinctive instrument typography. The discrete sun/moon theme control survives reload, and both WOFF2 families are precached for offline use.
+
+The Night District appearance uses original local SVG industrial skyline and rain artwork, cyan/copper instrument colors, angular buttons and a warm steel light theme. Decorative rain and readout sweep run without JavaScript and respect reduced motion. No external image requests; the existing PWA shell precaches both scene assets.
