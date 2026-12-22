@@ -9,7 +9,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 const hash=createHash('sha256');
 const hashFile=(file)=>{hash.update(file);hash.update(readFileSync(file));};
 const hashDir=(dir)=>{for(const entry of readdirSync(dir,{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name))){const file=join(dir,entry.name);if(entry.isDirectory())hashDir(file);else if(entry.isFile())hashFile(file);}};
-hashDir('src');hashDir('public');hashFile('index.html');hashFile('vite.config.mjs');
+hashDir('src');hashDir('public');hashFile('index.html');hashFile('vite.config.mjs');hashFile('netlify.toml');
 const release=hash.digest('hex').slice(0,12);
 
 export default defineConfig(({ mode }) => ({
