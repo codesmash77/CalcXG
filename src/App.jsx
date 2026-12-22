@@ -89,8 +89,11 @@ function App() {
     await saveQueue.current;
     if(expression&&(!isResult||error))throw Error('Finish the expression or clear it before updating. Unsaved calculations will not be discarded.');
     const actual=calculatorStorageToken();
-    if(historyIssue||!storage.current.ok||!actual.ok||actual.raw!==storage.current.raw||savedState.current.history!==history||savedState.current.angle!==angle)
-      throw Error('History could not be verified as saved. Resolve the saved-history warning before updating.');
+    // A remote tab may have saved newer history while this window has not
+    // changed its own saved snapshot. Reloading that clean window is safe;
+    // only genuinely unsaved local history/angle or unfinished input blocks.
+    if(!storage.current.ok||!actual.ok||savedState.current.history!==history||savedState.current.angle!==angle)
+      throw Error('This window has unsaved history or settings. Download a backup or resolve the history warning before updating.');
     return actual.raw;
   };
   function downloadHistoryBackup(){

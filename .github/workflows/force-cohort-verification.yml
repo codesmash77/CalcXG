@@ -1,0 +1,64 @@
+name: CalcXG verified four-generation force and grammar regression
+on:
+  push:
+    branches: [verify-calc-multi-force-20261222]
+permissions:
+  contents: read
+jobs:
+  browser-cohorts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm test -- --maxWorkers=1
+      - name: Build exact production ancestors and isolated successor fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm run build
+          mkdir -p /tmp/calc-legacy /tmp/calc-old /tmp/calc-intermediate /tmp/calc-blocked /tmp/calc-next /tmp/calc-third
+          git archive 8fd599a09cb95235f96632954fdbb17b5c80bc2d | tar -x -C /tmp/calc-legacy
+          git archive 9d0dfc91a7b9f2f6bae541691a6484c8212fa2a4 | tar -x -C /tmp/calc-old
+          git archive 99c2bfd3459d3475bc885cc47c74be5585d8c4d0 | tar -x -C /tmp/calc-intermediate
+          git archive 99c2bfd3459d3475bc885cc47c74be5585d8c4d0 | tar -x -C /tmp/calc-blocked
+          git archive HEAD | tar -x -C /tmp/calc-next
+          git archive HEAD | tar -x -C /tmp/calc-third
+          for d in /tmp/calc-legacy /tmp/calc-old /tmp/calc-intermediate /tmp/calc-blocked /tmp/calc-next /tmp/calc-third; do ln -s "$GITHUB_WORKSPACE/node_modules" "$d/node_modules"; done
+          python3 - <<'PY'
+          from pathlib import Path
+          for name, label in [('calc-blocked','older blocked fixture'),('calc-next','successor fixture'),('calc-third','third fixture')]:
+              p=Path('/tmp')/name/'src/App.jsx'
+              p.write_text(p.read_text()+'\n// '+label+'\n')
+          PY
+          for d in /tmp/calc-legacy /tmp/calc-old /tmp/calc-intermediate /tmp/calc-blocked /tmp/calc-next /tmp/calc-third; do (cd "$d" && npm run build); done
+      - name: Install pinned browser dependencies
+        run: |
+          mkdir -p /tmp/calc-browser
+          echo '{"private":true}' >/tmp/calc-browser/package.json
+          npm install --prefix /tmp/calc-browser --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright-core@1.66.1 @sparticuz/chromium@158.0.1
+      - name: Actual four retained cohorts from exact older helper, mobile and desktop
+        env:
+          BROWSER_PACKAGE: /tmp/calc-browser/package.json
+          BASELINE_DIST: /tmp/calc-old/build
+          EXACT_OLD_FORCE_DIST: /tmp/calc-intermediate/build
+          EXACT_BLOCKED_DIST: /tmp/calc-blocked/build
+          NEXT_DIST: /tmp/calc-next/build
+        run: node multi-cohort-browser.cjs
+      - name: Actual legacy migration and existing single-transition regression
+        env:
+          BROWSER_PACKAGE: /tmp/calc-browser/package.json
+          LEGACY_DIST: /tmp/calc-legacy/build
+          NEXT_DIST: /tmp/calc-next/build
+          THIRD_DIST: /tmp/calc-third/build
+        run: node cohort-force-browser.cjs
+      - name: Actual exact 55 and grammar regression
+        env:
+          BROWSER_PACKAGE: /tmp/calc-browser/package.json
+        run: node math-55-browser.cjs

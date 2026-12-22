@@ -16,7 +16,7 @@ export function saveCalculatorProtected(history,angle,expected){
 }
 export async function adoptCalculatorBuild(build){
  if(build!==release||!valid.test(build))return false;
- try{const work=()=>{const e=epoch();if(e?.phase==='pending'&&e.previous===release&&e.build!==release)return false;put({phase:'active',build:release});return true;};return navigator.locks?await navigator.locks.request('calcxg-history-write-v1',work):work();}catch{return false;}
+ try{const work=()=>{const e=epoch();if(e?.phase==='pending'&&e.build!==release)return false;put({phase:'active',build:release});return true;};return navigator.locks?await navigator.locks.request('calcxg-history-write-v1',work):work();}catch{return false;}
 }
 export async function reserveCalcGeneration(target,expected){
  if(!valid.test(target)||target===release||!canForceCalculator())return false;
