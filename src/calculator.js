@@ -119,7 +119,12 @@ function evaluateNumber(expression, angle, answer) {
   return Object.is(value, -0) ? 0 : value;
 }
 
-export const formatAnswer = value => format(value, { precision: 14 });
+// Keep ordinary magnitudes readable without changing the evaluation precision.
+// Safe integers under the scientific-notation boundary need no rounding.
+export const formatLegacyAnswer = value => format(value, { precision: 14 });
+export const formatAnswer = value => Number.isSafeInteger(value) && Math.abs(value) < 1e15
+  ? String(value)
+  : format(value, { precision: 14, lowerExp: -9, upperExp: 15 });
 export function calculate(expression, angle = 'RAD') {
   return formatAnswer(evaluateNumber(expression, angle));
 }

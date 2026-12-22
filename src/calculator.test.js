@@ -140,3 +140,16 @@ test('implicit multiplication cannot hide an unsafe integer or underflow', () =>
   expect(calculate('2e2*pi')).toBe('628.31853071796');
   expect(() => calculate('Ans^2')).toThrow();
 });
+
+test('shows plain decimal for ordinary magnitudes and scientific notation only at extremes', () => {
+  for (const [formula, expected] of [
+    ['100000+120000', '220000'], ['1/1000000', '0.000001'],
+    ['10^9', '1000000000'], ['10^14', '100000000000000'],
+    ['999999999999999', '999999999999999'], ['-10^14', '-100000000000000'],
+    ['1/10^9', '0.000000001'], ['10^15', '1e+15'], ['1/10^10', '1e-10']
+  ]) expect(calculate(formula)).toBe(expected);
+  const result = action(type('10^9/3'), 'evaluate');
+  expect(result.expression).toBe('333333333.33333');
+  expect(result.history[0].precise).toBe(1e9/3);
+  expect(action(type('*3', result), 'evaluate').expression).toBe('1000000000');
+});

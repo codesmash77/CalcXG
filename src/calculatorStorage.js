@@ -1,4 +1,4 @@
-import { historyLimit, initialState, formatAnswer } from './calculator';
+import { historyLimit, initialState, formatAnswer, formatLegacyAnswer } from './calculator';
 
 const key = 'calcxg.settings.v1';
 const maxSavedCharacters = 8192;
@@ -19,8 +19,14 @@ export function restoreCalculator() {
       entry.result.length <= 32 && resultPattern.test(entry.result) && Number.isFinite(Number(entry.result)) && validAngle(entry.angle)
     ).slice(0, historyLimit).map(entry => {
       const { expression, result, angle, precise } = entry;
-      return Number.isFinite(precise) && formatAnswer(precise) === result
-        ? { expression, result, angle, precise } : { expression, result, angle };
+      // Restore exact internal values written by either formatter. Entries from
+      // earlier versions without verified precise data are reformatted from the
+      // saved display, without pretending to recover precision they never saved.
+      const hasPrecise = Number.isFinite(precise) &&
+        (formatAnswer(precise) === result || formatLegacyAnswer(precise) === result);
+      return hasPrecise
+        ? { expression, result: formatAnswer(precise), angle, precise }
+        : { expression, result: formatAnswer(Number(result)), angle };
     }) : [];
     return { ...initialState, history, angle: validAngle(parsed.angle) ? parsed.angle : initialState.angle };
   } catch {
