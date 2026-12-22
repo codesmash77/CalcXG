@@ -1,8 +1,19 @@
+import { createHash } from 'node:crypto';
+import { readdirSync,readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
+
+const hash=createHash('sha256');
+const hashFile=(file)=>{hash.update(file);hash.update(readFileSync(file));};
+const hashDir=(dir)=>{for(const entry of readdirSync(dir,{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name))){const file=join(dir,entry.name);if(entry.isDirectory())hashDir(file);else if(entry.isFile())hashFile(file);}};
+hashDir('src');hashDir('public');hashFile('index.html');hashFile('vite.config.mjs');
+const release=hash.digest('hex').slice(0,12);
+
 export default defineConfig(({ mode }) => ({
+  define:{__PERSONAL_RELEASE__:JSON.stringify(release)},
   plugins: [
     react(),
     ...(mode === 'test' ? [] : [
@@ -12,7 +23,7 @@ export default defineConfig(({ mode }) => ({
         strategies: 'injectManifest',
         srcDir: 'src',
         filename: 'service-worker.js',
-        registerType: 'autoUpdate',
+        registerType: 'prompt',
         injectManifest: {
           globPatterns: ['**/*.{js,css,html,ico,png,json,svg,webmanifest}'],
         },

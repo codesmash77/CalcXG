@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from 'vitest';
-import { restoreCalculator, saveCalculator } from './calculatorStorage';
+import { restoreCalculator, saveCalculator, calculatorStorageToken } from './calculatorStorage';
 const entry = {expression:'1/3', result:'0.33333333333333', angle:'RAD'};
 afterEach(() => localStorage.clear());
 test('restores verified full precision and accepts old formatted-only entries', () => {
@@ -19,3 +19,5 @@ test('migrates old scientific displays without losing verified chain precision',
     {expression:'1/10^10',result:'1e-10',angle:'RAD'}
   ]);
 });
+
+test('stale history cannot overwrite newer saved state',()=>{const before=calculatorStorageToken();expect(saveCalculator([entry],'RAD',before.raw).ok).toBe(true);expect(saveCalculator([],'DEG',before.raw)).toEqual({ok:false,reason:'stale'});expect(restoreCalculator().history).toHaveLength(1);expect(restoreCalculator().angle).toBe('RAD');});

@@ -1,6 +1,8 @@
 import { historyLimit, initialState, formatAnswer, formatLegacyAnswer } from './calculator';
 
-const key = 'calcxg.settings.v1';
+export const calculatorStorageKey = 'calcxg.settings.v1';
+const key=calculatorStorageKey;
+export function calculatorStorageToken(){try{return {ok:true,raw:window.localStorage.getItem(key)};}catch{return {ok:false,raw:null};}}
 const maxSavedCharacters = 8192;
 const initialHistoryWindow = historyLimit * 2;
 const resultPattern = /^-?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?$/i;
@@ -34,10 +36,14 @@ export function restoreCalculator() {
   }
 }
 
-export function saveCalculator(history, angle) {
+export function saveCalculator(history, angle, expected = undefined) {
   try {
-    window.localStorage.setItem(key, JSON.stringify({ version: 1, history, angle }));
+    if(expected!==undefined&&window.localStorage.getItem(key)!==expected)return {ok:false,reason:'stale'};
+    const raw=JSON.stringify({ version: 1, history, angle });
+    window.localStorage.setItem(key,raw);
+    return {ok:true,raw};
   } catch {
-    // Storage may be disabled or full; the current page still works.
+    // Storage may be disabled or full; current page still works.
+    return {ok:false,reason:'unavailable'};
   }
 }

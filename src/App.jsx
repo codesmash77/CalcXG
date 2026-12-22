@@ -1,6 +1,7 @@
 import React, { useEffect, useReducer, useRef, useState } from 'react';
 import { calculatorReducer, continuedSuffix } from './calculator';
-import { restoreCalculator, saveCalculator } from './calculatorStorage';
+import { restoreCalculator, saveCalculator, calculatorStorageToken, calculatorStorageKey } from './calculatorStorage';
+import { UpdateCenter } from './UpdateCenter';
 import './App.css';
 
 const keypad = [
@@ -74,6 +75,16 @@ function App() {
     dismissHint();
   }
   const { expression, error, isResult, history, angle } = state;
+  const storage=useRef(calculatorStorageToken());
+  const savedState=useRef({history,angle});
+  const [historyIssue,setHistoryIssue]=useState('');
+  const staleHistory='Another window changed saved history. This window cannot overwrite it; copy unsaved results before reloading.';
+  const beforeUpdate=()=>{
+    if(expression&&(!isResult||error))throw Error('Finish the expression or clear it before updating. Unsaved calculations will not be discarded.');
+    const actual=calculatorStorageToken();
+    if(historyIssue||!storage.current.ok||!actual.ok||actual.raw!==storage.current.raw||savedState.current.history!==history||savedState.current.angle!==angle)
+      throw Error('History could not be verified as saved. Resolve the saved-history warning before updating.');
+  };
   const suffix = continuedSuffix(state);
 
   const [copyStatus, setCopyStatus] = useState(null);
@@ -87,11 +98,21 @@ function App() {
     }
   }
 
-  useEffect(() => saveCalculator(history, angle), [history, angle]);
+  useEffect(() => {
+    if(savedState.current.history===history&&savedState.current.angle===angle)return;
+    if(!storage.current.ok){setHistoryIssue('This browser could not save history. Copy results before closing.');return;}
+    const saved=saveCalculator(history,angle,storage.current.raw);
+    if(saved.ok){storage.current={ok:true,raw:saved.raw};savedState.current={history,angle};setHistoryIssue('');}
+    else setHistoryIssue(saved.reason==='stale'?staleHistory:'This browser could not save history. Copy results before closing.');
+  }, [history, angle, staleHistory]);
+  useEffect(()=>{
+    const handle=e=>{if(e.storageArea===localStorage&&e.key===calculatorStorageKey&&e.newValue!==storage.current.raw)setHistoryIssue(staleHistory);};
+    window.addEventListener('storage',handle);return()=>window.removeEventListener('storage',handle);
+  },[staleHistory]);
 
   useEffect(() => {
     function handleKey(event) {
-      if (helpDialog.current?.open) return;
+      if (document.querySelector('dialog[open]')) return;
       const action = keyAction(event);
       if (action) {
         event.preventDefault();
@@ -121,6 +142,8 @@ function App() {
             <a className="history-jump" href="#calculator-history">History <span aria-hidden="true">↓</span></a>
           </div>
         </header>
+        <div className="calc-update-strip"><UpdateCenter triggerClass="guide-trigger" beforeReload={beforeUpdate}/></div>
+        {historyIssue&&<aside className="calculator-hint" aria-label="History warning"><p role="alert">{historyIssue}</p><button type="button" onClick={()=>{if(window.confirm('Reload saved history and discard any unsaved calculation in this tab?'))window.location.reload();}}>Reload saved history</button></aside>}
         <div className="calculator-display">
           <div className="readout-label"><span>Expression</span><span>{scientificMode ? angle : 'BASIC'}</span></div>
           <div className="calculator-readout" data-testid="calculator-readout" role="group" aria-label="Calculator display" ref={readout} tabIndex={-1}>

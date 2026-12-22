@@ -1,19 +1,9 @@
-import { clientsClaim } from 'workbox-core';
-import { cleanupOutdatedCaches, precacheAndRoute, PrecacheFallbackPlugin } from 'workbox-precaching';
-import { registerRoute } from 'workbox-routing';
-import { NetworkOnly } from 'workbox-strategies';
+import { cleanupOutdatedCaches, precacheAndRoute, createHandlerBoundToURL } from 'workbox-precaching';
+import { registerRoute, NavigationRoute } from 'workbox-routing';
+import './safe-update-worker.js';
 
-self.skipWaiting();
-clientsClaim();
-
-// Register this first, before the precache router can match directory/index URLs.
-// New navigations check the origin; offline navigations use the same release's shell.
-registerRoute(
-  ({ request }) => request.mode === 'navigate',
-  new NetworkOnly({
-    fetchOptions: { cache: 'no-cache' },
-    plugins: [new PrecacheFallbackPlugin({ fallbackURL: 'index.html' })],
-  }),
-);
+// A waiting version never activates until every older window is closed.
+// Navigations stay within the active worker's versioned application shell.
 precacheAndRoute(self.__WB_MANIFEST);
+registerRoute(new NavigationRoute(createHandlerBoundToURL('index.html')));
 cleanupOutdatedCaches();
