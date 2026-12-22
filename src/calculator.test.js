@@ -175,3 +175,45 @@ test('guards decimal points, unmatched closing groups and empty functions while 
  expect(()=>calculate('2++3')).toThrow();expect(()=>calculate('2***3')).toThrow();expect(()=>calculate('2.3.4')).toThrow();
  expect(calculate('2e+3')).toBe('2000');
 });
+
+test('exhaustively keeps operator pairs/triples in a repairable mathematical prefix',()=>{
+ const ops=['+','-','*','/','^'];const sequences=ops.flatMap(a=>ops.flatMap(b=>[[a,b],...ops.map(c=>[a,b,c])]));
+ for(const sequence of sequences){
+  const start=type('7');const state=sequence.reduce(press,start);
+  expect(state.expression,sequence.join('')).toMatch(/^7[+*\/^-]-?$/);
+  const incomplete=action(state,'evaluate');expect(incomplete.history).toHaveLength(0);expect(incomplete.error).toBeTruthy();
+  const done=action(press(state,'2'),'evaluate');expect(done.error,sequence.join('')).toBe('');expect(done.history).toHaveLength(1);expect(Number.isFinite(Number(done.expression))).toBe(true);
+  const empty=sequence.reduce(press,initialState);expect(empty.expression).toMatch(/^-?$/);expect(action(press(empty,'2'),'evaluate').history).toHaveLength(1);
+  const group=sequence.reduce(press,type('2*('));expect(group.expression).toMatch(/^2\*\(-?$/);expect(action(type('3)',group),'evaluate').error).toBe('');
+ }
+});
+test('the exact 55 divide-minus-multiply-divide sequence replaces pending operators',()=>{
+ const state=type('55/-*/');expect(state.expression).toBe('55/');expect(action(state,'evaluate').history).toHaveLength(0);expect(action(type('2',state),'evaluate').expression).toBe('27.5');
+});
+test('incomplete exponent cannot become Euler, a percent or accidental signed subtraction',()=>{
+ for(const formula of ['1E','1E+','1E-']){
+  const state=type(formula);expect(state.expression).toMatch(/^1e[+-]?$/);
+  for(const operation of ['evaluate','sign','percent']){const next=action(state,operation);expect(next.expression).toBe(state.expression);expect(next.error).toBeTruthy();expect(next.history).toHaveLength(0);}
+  expect(press(state,'*').expression).toBe(state.expression);
+  expect(action(press(state,'2'),'evaluate').history).toHaveLength(1);
+ }
+ for(const formula of ['1e','1e+','1e-'])expect(()=>calculate(formula)).toThrow(/exponent/);
+ expect(Number(calculate('1*e'))).toBeCloseTo(Math.E);
+ expect(action(type('1E+2'),'evaluate').expression).toBe('100');expect(action(type('1E-2'),'evaluate').expression).toBe('0.01');
+});
+test('partially erased functions and constants must be repaired instead of turning into numbers',()=>{
+ const root=action(press(initialState,'sqrt('),'backspace'),log=action(action(press(initialState,'log10('),'backspace'),'backspace');
+ expect(root.expression).toBe('sqrt');expect(log.expression).toBe('log1');
+ for(const state of [root,log,action(press(initialState,'pi'),'backspace')]){
+  for(const value of ['+','*','/','^','2','.',')']){const next=press(state,value);expect(next.expression).toBe(state.expression);expect(next.error).toBeTruthy();}
+  expect(action(state,'percent').expression).toBe(state.expression);expect(action(state,'sign').expression).toBe(state.expression);expect(action(state,'evaluate').history).toHaveLength(0);
+ }
+ expect(action(type('81)',press(root,'(')),'evaluate').expression).toBe('9');
+ expect(action(type('100)',press(action(log,'backspace'),'(')),'evaluate').expression).toBe('4.6051701859881');
+});
+test('percent and signs retain valid negative operands, scientific numbers, and nested groups',()=>{
+ const cases=[['5*-2','percent','-0.1'],['1E-2','percent','0.0001'],['2*(3+4)','sign','-14'],['2^-3','evaluate','0.125']];
+ for(const [formula,op,expected] of cases){const v=action(type(formula),op),done=op==='evaluate'?v:action(v,'evaluate');expect(done.expression).toBe(expected);}
+ expect(action(type('.5+0.5'),'evaluate').expression).toBe('1');
+ expect(type('1..2').expression).toBe('1.2');expect(type('1E+2.').expression).toBe('1e+2');
+});

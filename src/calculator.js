@@ -98,7 +98,9 @@ function trigScope(angle) {
 function expressionTree(expression) {
  if(typeof expression!=='string'||!expression||expression.length>maximumLength)throw Error('Enter a calculation of up to 160 characters.');
  if(!grammar.test(expression))throw Error(syntaxError);
- const compact=expression.replace(/\s/g,'').replace(/(?:\d+(?:\.\d*)?|\.\d+)e[+-]?\d+/g,'N');
+ const joined=expression.replace(/\s/g,'');
+ if(/(?:\d+(?:\.\d*)?|\.\d+)e[+-]?$/.test(joined))throw Error('Enter the exponent digits first.');
+ const compact=joined.replace(/(?:\d+(?:\.\d*)?|\.\d+)e[+-]?\d+/g,'N');
  if(/[+*/^\-][+*/^]/.test(compact)||/[+*/^\-]--/.test(compact)||/\(\)|\d*\.\d*\./.test(compact))throw Error('Check the operators, decimal points and parentheses.');
  try{return parse(expression)}catch{throw Error('Check the expression and close any open parentheses.');}
 }
@@ -154,7 +156,8 @@ const numericEnd=/(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/;
 const incompleteExponent=/(?:\d+(?:\.\d*)?|\.\d+)e[+-]?$/;
 const atomEnd=/(?:[0-9.]|pi|e|\))$/;
 const partialFunction=/[a-z0-9]+$/;
-function completeAtom(base){if(/(?:sqrt|sin|cos|tan|log10|log|abs|exp)$/.test(base))return false;return atomEnd.test(base)&&!incompleteExponent.test(base)&&!/(?:^|[+*/^(-])\.$/.test(base);}
+function hasPartialSymbol(base){const m=base.match(/[a-z][a-z0-9]*$/);return Boolean(m&&m[0]!=='pi'&&m[0]!=='e'&&!/^e\d+$/.test(m[0]));}
+function completeAtom(base){if(hasPartialSymbol(base))return false;return atomEnd.test(base)&&!incompleteExponent.test(base)&&!/(?:^|[+*/^(-])\.$/.test(base);}
 function openCount(base){return [...base].reduce((n,c)=>n+(c==='('?1:c===')'?-1:0),0);}
 function trailingUnaryMinus(base){return base.endsWith('-')&&unaryPosition(base.slice(0,-1));}
 function inputEdit(base,value){
@@ -258,11 +261,13 @@ export function calculatorReducer(state, action) {
       ? state.continued : undefined);
   }
   if (action.type === 'sign') {
+    if(incompleteExponent.test(expression)||hasPartialSymbol(expression))return {...state,error:'Complete the exponent or function before changing its sign.'};
     const next = toggleSign(expression);
     return edit(next, state.continued && next.startsWith(state.continued.display + expression[state.continued.display.length])
       ? state.continued : undefined);
   }
   if (action.type === 'percent') {
+    if(!completeAtom(expression))return {...state,error:'Enter a number before using percent.'};
     const [prefix, operand] = splitOperand(expression);
     return operand
       ? edit(prefix + '(' + operand + '/100)', state.continued && prefix.startsWith(state.continued.display) ? state.continued : undefined)
