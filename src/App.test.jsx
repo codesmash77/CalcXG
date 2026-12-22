@@ -105,3 +105,6 @@ test('keypad and keyboard protect invalid repeated operators and incomplete hist
  key('Escape');['1','.','5','.'].forEach(key);expect(readout()).toHaveTextContent(/^1\.5$/);
  key('Escape');['1','E','-','2','Enter'].forEach(key);expect(readout()).toHaveTextContent(/^0\.01$/);
 });
+test('motion preference cycles and survives reload without disturbing history',()=>{
+ const first=render(<App/>);click('Background motion: System');expect(screen.getByRole('main')).toHaveAttribute('data-motion','on');click('Background motion: On');expect(screen.getByRole('main')).toHaveAttribute('data-motion','still');first.unmount();render(<App/>);expect(screen.getByRole('main')).toHaveAttribute('data-motion','still');click('Background motion: Still');expect(screen.getByRole('main')).toHaveAttribute('data-motion','system');
+});

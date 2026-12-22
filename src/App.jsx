@@ -59,8 +59,13 @@ function App() {
   const [state, dispatch] = useReducer(calculatorReducer, undefined, restoreCalculator);
   const [scientificMode, setScientificMode] = useState(false);
   const [theme,setTheme]=useState(()=>{try{return localStorage.getItem('calcxg.theme.v1')==='light'?'light':'dark'}catch{return 'dark'}});
+  const [motion,setMotion]=useState(()=>{try{const v=localStorage.getItem('calcxg.motion.v1');return ['system','on','still'].includes(v)?v:'system'}catch{return 'system'}});
+  function toggleMotion(){const next=motion==='system'?'on':motion==='on'?'still':'system';setMotion(next);try{localStorage.setItem('calcxg.motion.v1',next)}catch{/* this visit only */}}
   function toggleTheme(){const next=theme==='dark'?'light':'dark';setTheme(next);try{localStorage.setItem('calcxg.theme.v1',next)}catch{/* this visit only */}}
 
+  const [showTop,setShowTop]=useState(false);
+  useEffect(()=>{let frame=0;const measure=()=>{frame=0;setShowTop(window.scrollY>180);};const onScroll=()=>{if(!frame)frame=requestAnimationFrame(measure);};window.addEventListener('scroll',onScroll,{passive:true});measure();return()=>{window.removeEventListener('scroll',onScroll);if(frame)cancelAnimationFrame(frame);};},[]);
+  function goTop(){const reduce=motion==='still'||(motion==='system'&&window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);window.scrollTo({top:0,behavior:reduce?'auto':'smooth'});}
   const [showHint, setShowHint] = useState(showFirstUseHint);
   const readout = useRef(null);
   const swipe = useRef(null);
@@ -163,7 +168,8 @@ function App() {
   }, []);
 
   return (
-    <main className="calculator-shell" data-theme={theme}>
+    <main className="calculator-shell" data-theme={theme} data-motion={motion}>
+      <div className="district-scene" aria-hidden="true"><div className="district-skyline"/><div className="district-atmosphere"/><div className="district-hologram"><svg viewBox="0 0 120 120" focusable="false"><circle cx="60" cy="60" r="45"/><path d="M60 12 101 84H19zM60 28 85 72H35zM60 0V9M60 111v9M0 60H9M111 60h9"/></svg></div><div className="district-train district-train--one"/><div className="district-train district-train--two"/><div className="district-courier district-courier--one"/><div className="district-courier district-courier--two"/><div className="district-rainfall"/></div>
       <section className="calculator" aria-labelledby="calculator-title">
         <header className="calculator-header">
           <div className="calculator-brand">
@@ -179,7 +185,7 @@ function App() {
             <a className="history-jump" href="#calculator-history">History <span aria-hidden="true">↓</span></a>
           </div>
         </header>
-        <div className="calc-update-strip"><UpdateCenter triggerClass="guide-trigger" beforeReload={beforeUpdate}/></div>
+        <div className="calc-update-strip"><button type="button" className="guide-trigger motion-toggle" onClick={toggleMotion} aria-label={'Background motion: '+(motion==='system'?'System':motion==='on'?'On':'Still')}> <span aria-hidden="true" className="motion-indicator">◉</span> Motion {motion==='system'?'Auto':motion==='on'?'On':'Still'}</button><UpdateCenter triggerClass="guide-trigger" beforeReload={beforeUpdate}/></div>
         {historyIssue&&<aside className="calculator-hint" aria-label="History warning"><p role="alert">{historyIssue}</p><button type="button" onClick={downloadHistoryBackup}>Download this tab’s history</button><button type="button" onClick={()=>{if(window.confirm('Reload saved history and discard any unsaved calculation in this tab?'))window.location.reload();}}>Reload saved history</button></aside>}
         <div className="calculator-display">
           <div className="readout-label"><span>Expression</span><span>{scientificMode ? angle : 'BASIC'}</span></div>
@@ -269,6 +275,7 @@ function App() {
           <div><dt>Install and use offline</dt><dd>Use your browser’s Install or Add to Home Screen option if offered. Once the first online visit finishes loading, CalcXG can work offline in supported browsers.</dd></div>
         </dl>
       </dialog>
+      {showTop&&<button type="button" className="calc-scroll-top" aria-label="Back to top" onClick={goTop}><span aria-hidden="true">↑</span><small>Top</small></button>}
     </main>
   );
 }
