@@ -1,0 +1,101 @@
+name: CalcXG thirteen visual themes and exact cohort QA
+on:
+  push:
+    branches: [verify-calc-thirteen-20261222]
+permissions:
+  contents: read
+jobs:
+  visual-themes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm test -- --maxWorkers=1
+      - run: npm run build
+      - name: Install pinned Chromium
+        run: |
+          mkdir -p /tmp/calc-browser
+          echo '{"private":true}' >/tmp/calc-browser/package.json
+          npm install --prefix /tmp/calc-browser --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright-core@1.66.1 @sparticuz/chromium@158.0.1
+      - name: Actual 13 styles × 2 tones × mobile/tablet/desktop and motion, screenshots and lazy offline
+        env:
+          BROWSER_PACKAGE: /tmp/calc-browser/package.json
+          SCREEN_DIR: /tmp/calc-13-theme-screens
+        run: node thirteen-themes-browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: actual-thirteen-theme-viewport-evidence
+          path: /tmp/calc-13-theme-screens/*.jpg
+          retention-days: 2
+  cohorts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Build pinned older ancestors and immutable successor fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/calc-legacy /tmp/calc-old /tmp/calc-intermediate /tmp/calc-blocked /tmp/calc-next /tmp/calc-third /tmp/calc-deferred-next
+          git archive 8fd599a09cb95235f96632954fdbb17b5c80bc2d | tar -x -C /tmp/calc-legacy
+          git archive 9d0dfc91a7b9f2f6bae541691a6484c8212fa2a4 | tar -x -C /tmp/calc-old
+          git archive 99c2bfd3459d3475bc885cc47c74be5585d8c4d0 | tar -x -C /tmp/calc-intermediate
+          git archive 99c2bfd3459d3475bc885cc47c74be5585d8c4d0 | tar -x -C /tmp/calc-blocked
+          git archive HEAD | tar -x -C /tmp/calc-next
+          git archive HEAD | tar -x -C /tmp/calc-third
+          git archive HEAD | tar -x -C /tmp/calc-deferred-next
+          for d in /tmp/calc-legacy /tmp/calc-old /tmp/calc-intermediate /tmp/calc-blocked /tmp/calc-next /tmp/calc-third /tmp/calc-deferred-next; do ln -s "$GITHUB_WORKSPACE/node_modules" "$d/node_modules"; done
+          python3 - <<'PY'
+          from pathlib import Path
+          for name, label in [('calc-blocked','older blocked fixture'),('calc-next','successor fixture'),('calc-third','third fixture')]:
+              p=Path('/tmp')/name/'src/App.jsx'
+              p.write_text(p.read_text()+'\n// '+label+'\n')
+          # Synthetic successor deliberately changes bytes under the same
+          # optional path to prove an older cohort cannot fetch mixed artwork.
+          p=next(Path('/tmp/calc-deferred-next/public/theme-plates').glob('runeglass-dark-*.webp'))
+          p.write_bytes(p.read_bytes()+b'\x00\x99')
+          PY
+          for d in /tmp/calc-legacy /tmp/calc-old /tmp/calc-intermediate /tmp/calc-blocked /tmp/calc-next /tmp/calc-third /tmp/calc-deferred-next; do (cd "$d" && npm run build); done
+      - name: Install pinned Chromium
+        run: |
+          mkdir -p /tmp/calc-browser
+          echo '{"private":true}' >/tmp/calc-browser/package.json
+          npm install --prefix /tmp/calc-browser --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright-core@1.66.1 @sparticuz/chromium@158.0.1
+      - name: Actual four retained cohorts from exact older helper, mobile and desktop
+        env:
+          BROWSER_PACKAGE: /tmp/calc-browser/package.json
+          BASELINE_DIST: /tmp/calc-old/build
+          EXACT_OLD_FORCE_DIST: /tmp/calc-intermediate/build
+          EXACT_BLOCKED_DIST: /tmp/calc-blocked/build
+          NEXT_DIST: /tmp/calc-next/build
+        run: node multi-cohort-browser.cjs
+      - name: Actual legacy migration and existing single transition
+        env:
+          BROWSER_PACKAGE: /tmp/calc-browser/package.json
+          LEGACY_DIST: /tmp/calc-legacy/build
+          NEXT_DIST: /tmp/calc-next/build
+          THIRD_DIST: /tmp/calc-third/build
+        run: node cohort-force-browser.cjs
+      - name: Actual optional artwork lazy integrity across two pinned cohorts
+        env:
+          BROWSER_PACKAGE: /tmp/calc-browser/package.json
+          DEFERRED_NEXT_DIST: /tmp/calc-deferred-next/build
+        run: node theme-deferred-browser.cjs
+      - name: Actual exact 55 and grammar regression
+        env:
+          BROWSER_PACKAGE: /tmp/calc-browser/package.json
+        run: node math-55-browser.cjs

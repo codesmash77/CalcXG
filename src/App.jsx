@@ -4,6 +4,9 @@ import { calculatorReducer, continuedSuffix } from './calculator';
 import { restoreCalculator, calculatorStorageToken, calculatorStorageKey } from './calculatorStorage';
 import { UpdateCenter } from './UpdateCenter';
 import './App.css';
+import './Themes.css';
+import {themes, validLook, defaultLook, themeFor} from './themes';
+import {ThemeScene} from './ThemeScene';
 
 const keypad = [
   ['AC', 'Clear all', 'clear'], ['±', 'Change sign', 'sign'], ['%', 'Percent', 'percent'], ['⌫', 'Backspace', 'backspace'],
@@ -59,7 +62,24 @@ function App() {
   const [state, dispatch] = useReducer(calculatorReducer, undefined, restoreCalculator);
   const [scientificMode, setScientificMode] = useState(false);
   const [theme,setTheme]=useState(()=>{try{return localStorage.getItem('calcxg.theme.v1')==='light'?'light':'dark'}catch{return 'dark'}});
-  function toggleTheme(){const next=theme==='dark'?'light':'dark';setTheme(next);try{localStorage.setItem('calcxg.theme.v1',next)}catch{/* this visit only */}}
+  const [look,setLook]=useState(()=>{try{const value=localStorage.getItem('calcxg.look.v1');return validLook(value)?value:defaultLook}catch{return defaultLook}});
+  const [motion,setMotion]=useState(()=>{try{const value=localStorage.getItem('calcxg.motion.v1');return ['system','on','still'].includes(value)?value:'system'}catch{return 'system'}});
+  const [previousScene,setPreviousScene]=useState(null);
+  const lookDialog=useRef(null),lookButton=useRef(null);
+  function setAppearance(nextLook,nextTone){
+    if(!validLook(nextLook)||(nextTone!=='dark'&&nextTone!=='light')||(nextLook===look&&nextTone===theme))return;
+    const reduce=motion==='still'||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    setPreviousScene(reduce?null:{look,tone:theme});
+    setLook(nextLook);setTheme(nextTone);
+    try{localStorage.setItem('calcxg.look.v1',nextLook);localStorage.setItem('calcxg.theme.v1',nextTone)}catch{/* this visit only */}
+  }
+  useEffect(()=>{if(!previousScene)return;const timer=setTimeout(()=>setPreviousScene(null),460);return()=>clearTimeout(timer)},[previousScene]);
+  function toggleTheme(){setAppearance(look,theme==='dark'?'light':'dark')}
+  function toggleMotion(){const next=motion==='system'?'on':motion==='on'?'still':'system';setMotion(next);if(next==='still')setPreviousScene(null);try{localStorage.setItem('calcxg.motion.v1',next)}catch{/* this visit only */}}
+  function chooseLook(next){setAppearance(next,theme);lookDialog.current?.close();lookButton.current?.focus({preventScroll:true})}
+  const [showTop,setShowTop]=useState(false);
+  useEffect(()=>{let frame=0;const measure=()=>{frame=0;setShowTop(window.scrollY>180)};const onScroll=()=>{if(!frame)frame=requestAnimationFrame(measure)};window.addEventListener('scroll',onScroll,{passive:true});measure();return()=>{window.removeEventListener('scroll',onScroll);if(frame)cancelAnimationFrame(frame)}},[]);
+  function goTop(){const reduce=motion==='still'||(motion==='system'&&window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);window.scrollTo({top:0,behavior:reduce?'auto':'smooth'})}
 
   const [showHint, setShowHint] = useState(showFirstUseHint);
   const readout = useRef(null);
@@ -166,23 +186,26 @@ function App() {
   }, []);
 
   return (
-    <main className="calculator-shell" data-theme={theme}>
+    <main className="calculator-shell" data-theme={theme} data-look={look} data-motion={motion} data-scientific={scientificMode?'true':'false'} data-transition={previousScene?'true':'false'}>
+      {previousScene&&<ThemeScene key={'previous-'+previousScene.look+'-'+previousScene.tone} look={previousScene.look} tone={previousScene.tone} previous/>}
+      <ThemeScene key={look+'-'+theme} look={look} tone={theme} enter={Boolean(previousScene)}/>
       <section className="calculator" aria-labelledby="calculator-title">
         <header className="calculator-header">
           <div className="calculator-brand">
             <img className="calculator-mark" src={import.meta.env.BASE_URL + 'calcxg-mark-v3.svg'} width="44" height="44" alt="" />
             <div>
-              <p className="calculator-eyebrow">Precision console</p>
+              <p className="calculator-eyebrow">{themeFor(look).name}</p>
               <h1 id="calculator-title">Calc<span>XG</span></h1>
             </div>
           </div>
           <div className="calculator-links">
+            <button type="button" className="guide-trigger visual-theme-trigger" ref={lookButton} aria-haspopup="dialog" aria-label={'Choose visual theme, currently '+themeFor(look).name} onClick={()=>lookDialog.current?.showModal()}>Styles</button>
             <button type="button" className="guide-trigger calculator-theme" onClick={toggleTheme} aria-label={theme==='dark'?'Switch to light theme':'Switch to dark theme'}>{theme==='dark'?'☀':'☾'}</button>
             <button type="button" ref={helpButton} className="guide-trigger" aria-haspopup="dialog" onClick={openGuide}>Help</button>
             <a className="history-jump" href="#calculator-history">History <span aria-hidden="true">↓</span></a>
           </div>
         </header>
-        <div className="calc-update-strip"><UpdateCenter triggerClass="guide-trigger" beforeReload={beforeUpdate}/></div>
+        <div className="calc-update-strip"><button type="button" className="guide-trigger motion-toggle" onClick={toggleMotion} aria-label={'Background motion: '+(motion==='system'?'System':motion==='on'?'On':'Still')}><span aria-hidden="true" className="motion-indicator">◉</span> Motion {motion==='system'?'Auto':motion==='on'?'On':'Still'}</button><UpdateCenter triggerClass="guide-trigger" beforeReload={beforeUpdate}/></div>
         {historyIssue&&<aside className="calculator-hint" aria-label="History warning"><p role="alert">{historyIssue}</p><button type="button" onClick={downloadHistoryBackup}>Download this tab’s history</button><button type="button" onClick={()=>{if(window.confirm('Reload saved history and discard any unsaved calculation in this tab?'))window.location.reload();}}>Reload saved history</button></aside>}
         <div className="calculator-display">
           <div className="readout-label"><span>Expression</span><span>{scientificMode ? angle : 'BASIC'}</span></div>
@@ -208,6 +231,7 @@ function App() {
             </div>
           </aside>
         )}
+        <div className="calc-input-banks"><div className="calc-functions">
         <div className="calculator-controls">
           <div className="segmented" role="group" aria-label="Keypad mode">
             <button type="button" aria-pressed={!scientificMode} onClick={() => setScientificMode(false)}>Basic</button>
@@ -228,7 +252,9 @@ function App() {
             <KeyGrid keys={scientific} label="Scientific keypad" dispatch={dispatch} />
           </div>
         )}
+        </div>
         <KeyGrid keys={keypad} label="Calculator keypad" dispatch={dispatch} />
+        </div>
         <p className="calculator-help"><kbd>Enter</kbd> solve <kbd>Backspace</kbd> edit <kbd>Esc</kbd> clear</p>
       </section>
       <section className="calculator-history" id="calculator-history" tabIndex={-1} aria-labelledby="history-title">
@@ -255,6 +281,13 @@ function App() {
           </ol>
         ) : <p>No calculations yet.</p>}
       </section>
+      <dialog className="look-dialog" ref={lookDialog} aria-labelledby="look-dialog-title" onClose={()=>lookButton.current?.focus({preventScroll:true})}>
+        <header className="look-dialog-heading"><div><p className="calculator-eyebrow">13 worlds / one calculator</p><h2 id="look-dialog-title">Visual themes</h2></div><button type="button" className="guide-trigger" onClick={()=>lookDialog.current?.close()}>Close</button></header>
+        <p className="look-dialog-note">Every style has its own dark and light mode. Your calculation, history and settings stay here.</p>
+        <div className="look-grid" role="group" aria-label="Available visual themes">
+          {themes.map(t=><button key={t.id} type="button" data-look-option={t.id} className="look-option" aria-pressed={look===t.id} onClick={()=>chooseLook(t.id)}><span className="look-swatch" aria-hidden="true"><i/><i/><i/></span><span className="look-option-copy"><span className="look-option-name">{t.letter} · {t.name}</span><small>{t.tag}</small></span><span aria-hidden="true" className="look-selected">{look===t.id?'●':'○'}</span></button>)}
+        </div>
+      </dialog>
       <dialog className="calculator-guide" ref={helpDialog} aria-labelledby="calcxg-guide-title"
         onClose={() => helpButton.current?.focus({ preventScroll: true })}>
         <div className="calculator-guide-heading">
@@ -269,9 +302,11 @@ function App() {
           <div><dt>Scientific mode</dt><dd>Switch to <strong>Scientific</strong> for parentheses, powers, roots, logs, absolute value, sine, cosine, tangent, π and e. Close the parenthesis after entering a function’s value.</dd></div>
           <div><dt>Degrees or radians</dt><dd>Choose <strong>DEG</strong> for degrees or <strong>RAD</strong> for radians. In DEG, try <code>sin(30)</code> to get <code>0.5</code>.</dd></div>
           <div><dt>Recall a calculation</dt><dd>Tap a row in <strong>History</strong> to reuse its result. History stays in this browser. <strong>Clear history</strong> removes the saved list; AC does not.</dd></div>
+          <div><dt>Appearance and motion</dt><dd>Open <strong>Styles</strong> to choose one of 13 visual worlds. The sun/moon control switches dark or light. Motion Auto follows your device; On keeps animations moving and Still stops them. Your calculation and history stay unchanged.</dd></div>
           <div><dt>Install and use offline</dt><dd>Use your browser’s Install or Add to Home Screen option if offered. Once the first online visit finishes loading, CalcXG can work offline in supported browsers.</dd></div>
         </dl>
       </dialog>
+      {showTop&&<button type="button" className="calc-scroll-top" aria-label="Back to top" onClick={goTop}><span aria-hidden="true">↑</span><small>Top</small></button>}
     </main>
   );
 }

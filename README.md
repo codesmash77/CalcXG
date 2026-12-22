@@ -39,10 +39,14 @@ On touch screens, swipe an unfinished expression left or right to remove its las
 
 Self-hosted OFL Saira Semi Condensed and JetBrains Mono give the console distinctive instrument typography. The discrete sun/moon theme control survives reload, and both WOFF2 families are precached for offline use.
 
-The Night District appearance uses original local SVG industrial skyline and rain artwork, cyan/copper instrument colors, angular buttons and a warm steel light theme. Decorative rain and readout sweep run without JavaScript and respect reduced motion. No external image requests; the existing PWA shell precaches both scene assets.
-
 ### Safe offline updates
 
 Open **Updates → Check for updates**. The first installation from the older Workbox release requires normal close-and-reopen once; it cannot safely keep older unguarded history writers active. After the compatible release is installed, a verified **Force update** can activate a compatible successor and reload just the chosen calculator window, preserving other open windows' exact older offline assets and current expressions. Finish or copy an unfinished expression and resolve saved-history warnings before proceeding. Older open windows remain usable for calculation, but are prevented from overwriting newer shared history; download their current tab history if needed. Repeated compatible Force updates retain exact older offline generations, with a bounded chain of twelve. A legacy Workbox release or the safety limit requires one normal close-and-reopen; current dirty calculations remain protected. No history is cleared by updates.
 
 Input safeguards replace consecutive binary operators rather than accumulating invalid sequences. A single negative sign is allowed after a binary operator or opening parenthesis; close parentheses only after a value, and use one decimal point per number. On the physical keyboard, uppercase **E** enters a scientific exponent (e.g. `1.5E-2`), while the scientific keypad's Euler constant is distinct. Incomplete or malformed calculations remain editable and never enter history. Restored history accepts only the supported mathematical syntax.
+
+### Thirteen visual worlds
+
+Choose **Styles** to switch among Transit City, Tactical HUD, Street Hologram, Mechanical Core, Neon Arcade, Crystal Lab, Amber Signal, Runeglass, Infinity Field, Eclipse Ink, Ember Scroll, Crimson Storm and Crimson Iris. Every style has a separate dark/light palette, native controls, its own live scene motif and responsive layout. Changes crossfade without remounting or changing the calculation. Motion Auto follows your device; On explicitly enables animations; Still disables them. Your choices stay on this device.
+
+Original theme background plates are downloaded only when that style/tone is selected and verified against the release's immutable manifest. The calculator shell and procedural scene layers work offline; a selected artwork is then cached for offline display. A not-yet-downloaded plate falls back to its native scene when offline. Older open windows retain their own exact cached/deferred-signed artwork and calculations across compatible Force updates.
