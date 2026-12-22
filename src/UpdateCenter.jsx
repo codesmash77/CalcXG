@@ -2,7 +2,8 @@ import React,{useEffect,useRef,useState} from 'react';
 import { askCalc,activeCalculatorBuild } from './calculatorUpdateWorker';
 import { release,canForceCalculator,reserveCalcGeneration,cancelCalcGeneration } from './calculatorWriteGuard';
 import './UpdateCenter.css';
-const initial='Check for a newer offline version. Updating never clears your saved history.';
+import {tryAutomaticUpdate} from './automaticUpdate';
+const initial='Updates are checked automatically while CalcXG is visible and online. An unfinished calculation is protected; saved history stays here.';
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const valid=/^[a-f0-9]{12}$/;
 function blocked(reason){
@@ -13,12 +14,37 @@ function blocked(reason){
  if(reason==='windows')return 'The current app window could not be safely identified. Check again from CalcXG.';
  return 'Safe Force update could not be verified. Finish or copy current work, close every CalcXG window, then reopen normally.';
 }
-export function UpdateCenter({beforeReload,availableHint=false,triggerClass=''}) {
+export function UpdateCenter({beforeReload,autoReady=false,prepareAutoReload,availableHint=false,triggerClass=''}) {
  const dialog=useRef(null),trigger=useRef(null),busyRef=useRef(false),candidate=useRef(null),forceTarget=useRef(null),prepared=useRef(false);
  const [waiting,setWaiting]=useState(false),[forceReady,setForceReady]=useState(false),[phase,setPhase]=useState('idle'),[message,setMessage]=useState(initial),[busy,setBusy]=useState(false);
  const status=(p,text)=>{setPhase(p);setMessage(text)};
  const start=()=>{if(busyRef.current)return false;busyRef.current=true;setBusy(true);return true;};
  const stop=()=>{busyRef.current=false;setBusy(false);};
+ const latest=useRef(null);latest.current={beforeReload,prepareAutoReload,autoReady};
+ const automatic=useRef(null);
+ automatic.current=async()=>{
+  const state=latest.current;
+  if(!state.autoReady||!state.prepareAutoReload||document.querySelector('dialog[open]')||document.visibilityState!=='visible'||!navigator.onLine||!start())return;
+  try{await tryAutomaticUpdate({
+    eligible:()=>Boolean(latest.current.autoReady&&!document.querySelector('dialog[open]')&&document.visibilityState==='visible'&&navigator.onLine),
+    before:()=>latest.current.beforeReload(),
+    prepare:(target,options)=>latest.current.prepareAutoReload(target,options),
+    status:text=>setMessage(text)
+  });}finally{stop();}
+ };
+ useEffect(()=>{
+  if(!('serviceWorker'in navigator))return;
+  let timer=0;
+  const schedule=()=>{if(timer)clearTimeout(timer);timer=setTimeout(()=>{timer=0;void automatic.current?.()},1200)};
+  const tick=setInterval(schedule,45000);
+  window.addEventListener('focus',schedule);window.addEventListener('online',schedule);document.addEventListener('visibilitychange',schedule);document.addEventListener('close',schedule,true);navigator.serviceWorker.addEventListener('controllerchange',schedule);
+  schedule();
+  return()=>{clearInterval(tick);if(timer)clearTimeout(timer);window.removeEventListener('focus',schedule);window.removeEventListener('online',schedule);document.removeEventListener('visibilitychange',schedule);document.removeEventListener('close',schedule,true);navigator.serviceWorker.removeEventListener('controllerchange',schedule)};
+ },[]);
+ // As soon as an unfinished calculation becomes clean, verify again rather
+ // than forcing the user to wait for the next periodic timer.
+ useEffect(()=>{if(!autoReady)return;const t=setTimeout(()=>void automatic.current?.(),1800);return()=>clearTimeout(t)},[autoReady]);
+
  async function prove(target){
   if(!valid.test(target??''))return false;
   const r=await navigator.serviceWorker.getRegistration('/');
@@ -111,7 +137,7 @@ export function UpdateCenter({beforeReload,availableHint=false,triggerClass=''})
     {phase==='unconfirmed'&&prepared.current&&<button type="button" onClick={recheck} disabled={busy}>Check activation again</button>}
     {(phase==='reload'||phase==='external'||(!prepared.current&&!waiting&&!busy))&&<button type="button" onClick={reload} disabled={busy}>{phase==='reload'||phase==='external'?'Reload':'Reload current app'}</button>}
    </div>
-   <p className="safe-update-note">Keep all saved browser data. Compatible Force updates preserve older windows and block stale history writes. Closing all windows is needed only for legacy caches or the verified generation limit.</p>
+   <p className="safe-update-note">Keep all saved browser data. Clean visible windows update automatically; compatible Force updates preserve older windows and block stale history writes. Closing all windows is needed only for legacy caches or the verified generation limit.</p>
   </dialog>
  </>;
 }

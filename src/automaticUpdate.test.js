@@ -1,0 +1,19 @@
+import {afterEach,expect,test} from 'vitest';
+import {encodeResume,readResume,saveResume,consumeResume,AUTO_RESUME_KEY} from './automaticUpdate';
+const build='abcde1234567',nonce='0123456789abcdef';
+afterEach(()=>{sessionStorage.clear();history.replaceState(null,'','/')});
+test('validated fresh auto resume preserves exact chained precision, visual and scientific settings',()=>{
+ const snapshot=encodeResume(build,{expression:'0.33333333333333*',isResult:false,continued:{display:'0.33333333333333',precise:1/3},scientific:true,look:'iris',tone:'light',motion:'on',scroll:432});
+ expect(snapshot.continued.precise).toBe(1/3);expect(saveResume({...snapshot,nonce})).toBe(true);history.replaceState(null,'','/?__calc_refresh='+nonce);
+ expect(readResume(build)).toMatchObject({expression:'0.33333333333333*',scientific:true,look:'iris',tone:'light',motion:'on',scroll:432,continued:{precise:1/3}});
+ consumeResume();expect(readResume(build)).toBeNull();
+});
+test('rejects malformed snapshots and expired no-nonce restores without touching saved history',()=>{
+ localStorage.setItem('calcxg.settings.v1','{"version":1,"history":[]}');
+ expect(encodeResume(build,{expression:'<script>x</script>'})).toBeNull();
+ expect(encodeResume(build,{expression:'foo',isResult:true})).toBeNull();
+ const valid=encodeResume(build,{expression:'7+',scientific:false});saveResume({...valid,nonce});
+ expect(readResume(build)).toBeNull();
+ history.replaceState(null,'','/?__calc_refresh='+nonce);sessionStorage.setItem(AUTO_RESUME_KEY,JSON.stringify({...valid,nonce,created:Date.now()-180000}));
+ expect(readResume(build)).toBeNull();expect(localStorage.getItem('calcxg.settings.v1')).toBe('{"version":1,"history":[]}');localStorage.clear();
+});

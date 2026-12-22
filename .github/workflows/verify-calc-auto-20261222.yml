@@ -1,0 +1,30 @@
+name: Calc auto verified
+on:
+  push:
+    branches: ['verify-calc-auto-20261222']
+permissions:
+  contents: read
+jobs:
+  actual-auto:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test -- --run && npm run build
+      - name: Build three exact successor fixtures
+        run: |
+          cp -a build /tmp/calc-auto-a
+          for rev in b c d; do
+            printf '\n// verified synthetic fixture %s\n' "$rev" >> src/App.jsx
+            npm run build
+            cp -a build "/tmp/calc-auto-$rev"
+          done
+          rm -rf build
+          mv /tmp/calc-auto-a build
+          git checkout -- src/App.jsx
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright-core@1.66.1 @sparticuz/chromium@158.0.1
+      - run: BROWSER_PACKAGE="$PWD/package.json" NEXT_DIST=/tmp/calc-auto-b THIRD_DIST=/tmp/calc-auto-c FOURTH_DIST=/tmp/calc-auto-d node automatic-update-browser.cjs

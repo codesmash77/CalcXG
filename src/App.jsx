@@ -7,6 +7,7 @@ import './App.css';
 import './Themes.css';
 import {themes, validLook, defaultLook, themeFor} from './themes';
 import {ThemeScene} from './ThemeScene';
+import {encodeResume,readResume,consumeResume} from './automaticUpdate';
 
 const keypad = [
   ['AC', 'Clear all', 'clear'], ['±', 'Change sign', 'sign'], ['%', 'Percent', 'percent'], ['⌫', 'Backspace', 'backspace'],
@@ -59,11 +60,13 @@ function KeyGrid({ keys, label, dispatch }) {
 }
 
 function App() {
-  const [state, dispatch] = useReducer(calculatorReducer, undefined, restoreCalculator);
-  const [scientificMode, setScientificMode] = useState(false);
-  const [theme,setTheme]=useState(()=>{try{return localStorage.getItem('calcxg.theme.v1')==='light'?'light':'dark'}catch{return 'dark'}});
-  const [look,setLook]=useState(()=>{try{const value=localStorage.getItem('calcxg.look.v1');return validLook(value)?value:defaultLook}catch{return defaultLook}});
-  const [motion,setMotion]=useState(()=>{try{const value=localStorage.getItem('calcxg.motion.v1');return ['system','on','still'].includes(value)?value:'system'}catch{return 'system'}});
+  const resume=useRef(undefined);if(resume.current===undefined)resume.current=readResume();
+  const [state, dispatch] = useReducer(calculatorReducer,resume.current,snapshot=>{const base=restoreCalculator();return snapshot?{...base,expression:snapshot.expression,isResult:snapshot.isResult,error:snapshot.error,continued:snapshot.continued}:base;});
+  const [scientificMode, setScientificMode] = useState(()=>Boolean(resume.current?.scientific));
+  useEffect(()=>{if(!resume.current)return;consumeResume();const top=resume.current.scroll;let frame=requestAnimationFrame(()=>{frame=requestAnimationFrame(()=>window.scrollTo({top:Math.min(top,Math.max(0,document.documentElement.scrollHeight-innerHeight)),behavior:'auto'}))});return()=>cancelAnimationFrame(frame)},[]);
+  const [theme,setTheme]=useState(()=>{try{return resume.current?.tone||(localStorage.getItem('calcxg.theme.v1')==='light'?'light':'dark')}catch{return 'dark'}});
+  const [look,setLook]=useState(()=>{try{const value=localStorage.getItem('calcxg.look.v1');return resume.current?.look||(validLook(value)?value:defaultLook)}catch{return defaultLook}});
+  const [motion,setMotion]=useState(()=>{try{const value=localStorage.getItem('calcxg.motion.v1');return resume.current?.motion||(['system','on','still'].includes(value)?value:'system')}catch{return 'system'}});
   const [previousScene,setPreviousScene]=useState(null);
   const lookDialog=useRef(null),lookButton=useRef(null);
   function setAppearance(nextLook,nextTone){
@@ -100,6 +103,7 @@ function App() {
     dismissHint();
   }
   const { expression, error, isResult, history, angle } = state;
+  const latestCalculation=useRef(null);latestCalculation.current={expression,error,isResult,history,angle,continued:state.continued,scientific:scientificMode,look,tone:theme,motion};
   const storage=useRef(calculatorStorageToken());
   const savedState=useRef({history,angle});
   const saveQueue=useRef(Promise.resolve());
@@ -107,14 +111,23 @@ function App() {
   const staleHistory='Another window changed saved history. This window cannot overwrite it; copy unsaved results before reloading.';
   const beforeUpdate=async()=>{
     await saveQueue.current;
-    if(expression&&(!isResult||error))throw Error('Finish the expression or clear it before updating. Unsaved calculations will not be discarded.');
+    const latest=latestCalculation.current;
+    if(latest.expression&&(!latest.isResult||latest.error))throw Error('Finish the expression or clear it before updating. Unsaved calculations will not be discarded.');
     const actual=calculatorStorageToken();
     // A remote tab may have saved newer history while this window has not
     // changed its own saved snapshot. Reloading that clean window is safe;
     // only genuinely unsaved local history/angle or unfinished input blocks.
-    if(!storage.current.ok||!actual.ok||savedState.current.history!==history||savedState.current.angle!==angle)
+    if(!storage.current.ok||!actual.ok||savedState.current.history!==latest.history||savedState.current.angle!==latest.angle)
       throw Error('This window has unsaved history or settings. Download a backup or resolve the history warning before updating.');
     return actual.raw;
+  };
+  const prepareAutoReload=async(target,{allowTransient=false}={})=>{
+    await saveQueue.current;
+    const latest=latestCalculation.current,actual=calculatorStorageToken();
+    if(document.querySelector('dialog[open]'))return null;
+    if(!actual.ok||!storage.current.ok||savedState.current.history!==latest.history||savedState.current.angle!==latest.angle)return null;
+    if(!allowTransient&&latest.expression&&(!latest.isResult||latest.error))return null;
+    return encodeResume(target,{...latest,scroll:window.scrollY});
   };
   function downloadHistoryBackup(){
     const blob=new Blob([JSON.stringify({version:1,history,angle,expression,isResult},null,2)],{type:'application/json'});
@@ -205,7 +218,7 @@ function App() {
             <a className="history-jump" href="#calculator-history">History <span aria-hidden="true">↓</span></a>
           </div>
         </header>
-        <div className="calc-update-strip"><button type="button" className="guide-trigger motion-toggle" onClick={toggleMotion} aria-label={'Background motion: '+(motion==='system'?'System':motion==='on'?'On':'Still')}><span aria-hidden="true" className="motion-indicator">◉</span> Motion {motion==='system'?'Auto':motion==='on'?'On':'Still'}</button><UpdateCenter triggerClass="guide-trigger" beforeReload={beforeUpdate}/></div>
+        <div className="calc-update-strip"><button type="button" className="guide-trigger motion-toggle" onClick={toggleMotion} aria-label={'Background motion: '+(motion==='system'?'System':motion==='on'?'On':'Still')}><span aria-hidden="true" className="motion-indicator">◉</span> Motion {motion==='system'?'Auto':motion==='on'?'On':'Still'}</button><UpdateCenter triggerClass="guide-trigger" beforeReload={beforeUpdate} autoReady={!expression||isResult&&!error} prepareAutoReload={prepareAutoReload}/></div>
         {historyIssue&&<aside className="calculator-hint" aria-label="History warning"><p role="alert">{historyIssue}</p><button type="button" onClick={downloadHistoryBackup}>Download this tab’s history</button><button type="button" onClick={()=>{if(window.confirm('Reload saved history and discard any unsaved calculation in this tab?'))window.location.reload();}}>Reload saved history</button></aside>}
         <div className="calculator-display">
           <div className="readout-label"><span>Expression</span><span>{scientificMode ? angle : 'BASIC'}</span></div>
