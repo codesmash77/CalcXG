@@ -57,6 +57,9 @@ function KeyGrid({ keys, label, dispatch }) {
 function App() {
   const [state, dispatch] = useReducer(calculatorReducer, undefined, restoreCalculator);
   const [scientificMode, setScientificMode] = useState(false);
+  const [theme,setTheme]=useState(()=>{try{return localStorage.getItem('calcxg.theme.v1')==='light'?'light':'dark'}catch{return 'dark'}});
+  function toggleTheme(){const next=theme==='dark'?'light':'dark';setTheme(next);try{localStorage.setItem('calcxg.theme.v1',next)}catch{/* this visit only */}}
+
   const [showHint, setShowHint] = useState(showFirstUseHint);
   const readout = useRef(null);
   const swipe = useRef(null);
@@ -149,7 +152,7 @@ function App() {
   }, []);
 
   return (
-    <main className="calculator-shell">
+    <main className="calculator-shell" data-theme={theme}>
       <section className="calculator" aria-labelledby="calculator-title">
         <header className="calculator-header">
           <div className="calculator-brand">
@@ -160,6 +163,7 @@ function App() {
             </div>
           </div>
           <div className="calculator-links">
+            <button type="button" className="guide-trigger calculator-theme" onClick={toggleTheme} aria-label={theme==='dark'?'Switch to light theme':'Switch to dark theme'}>{theme==='dark'?'☀':'☾'}</button>
             <button type="button" ref={helpButton} className="guide-trigger" aria-haspopup="dialog" onClick={openGuide}>Help</button>
             <a className="history-jump" href="#calculator-history">History <span aria-hidden="true">↓</span></a>
           </div>

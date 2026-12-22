@@ -25,7 +25,7 @@ export default defineConfig(({ mode }) => ({
         filename: 'service-worker.js',
         registerType: 'prompt',
         injectManifest: {
-          globPatterns: ['**/*.{js,css,html,ico,png,json,svg,webmanifest}'],
+          globPatterns: ['**/*.{js,css,html,ico,png,json,svg,webmanifest,woff2}'],
         },
       }),
     ]),

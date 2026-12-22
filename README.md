@@ -36,3 +36,5 @@ Tests cover evaluator behavior, editing after a result, error recovery, keypad a
 
 
 On touch screens, swipe an unfinished expression left or right to remove its last entry. Taps, vertical page swipes, pinch zoom and finished-result selection/copy keep their native behavior. The regular Backspace key remains available.
+
+Self-hosted OFL Saira Semi Condensed and JetBrains Mono give the console distinctive instrument typography. The discrete sun/moon theme control survives reload, and both WOFF2 families are precached for offline use.

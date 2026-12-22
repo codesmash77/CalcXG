@@ -1,14 +1,14 @@
 .safe-update-dialog{box-sizing:border-box;width:min(92vw,420px);max-height:85vh;overflow:auto;margin:auto;padding:1.15rem;border:1px solid currentColor;border-radius:1rem;background:#182521;color:#e9f5ee;box-shadow:0 24px 80px #0008;z-index:100}
 .safe-update-dialog::backdrop{background:#06130fba;backdrop-filter:blur(3px)}
 .safe-update-dialog header{display:flex;align-items:center;justify-content:space-between;gap:.75rem}
-.safe-update-dialog h2{font:600 1.2rem/1.3 system-ui;margin:0}
+.safe-update-dialog h2{font:600 1.2rem/1.3 var(--calc-type);margin:0}
 .safe-update-dialog p{margin:.8rem 0;font-size:.86rem;line-height:1.55}
 .safe-update-actions{display:flex;flex-wrap:wrap;gap:.5rem}
-.safe-update-dialog button{min-height:44px;padding:.45rem .8rem;background:#273e34;color:inherit;border:1px solid #699b80;border-radius:.55rem;font:600 .8rem system-ui;cursor:pointer}
+.safe-update-dialog button{min-height:44px;padding:.45rem .8rem;background:#273e34;color:inherit;border:1px solid #699b80;border-radius:.55rem;font:600 .8rem var(--calc-type);cursor:pointer}
 .safe-update-dialog button:disabled{opacity:.55;cursor:wait}
 .safe-update-dialog button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .safe-update-dialog .safe-update-note{opacity:.8;font-size:.76rem}
 .safe-update-dialog{background:#1c1528;color:#f3e6f8}
 .safe-update-dialog button{background:#33213c;border-color:#a16cca;color:#f3e6f8}
-.safe-update-version{font-family:monospace;opacity:.75}
+.safe-update-version{font-family:var(--calc-digits);opacity:.75}
 .calc-update-strip{display:flex;justify-content:flex-end;margin-top:.35rem}
