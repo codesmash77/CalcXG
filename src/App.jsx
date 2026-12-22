@@ -1,5 +1,5 @@
 import React, { useEffect, useReducer, useRef, useState } from 'react';
-import { calculatorReducer } from './calculator';
+import { calculatorReducer, continuedSuffix } from './calculator';
 import { restoreCalculator, saveCalculator } from './calculatorStorage';
 import './App.css';
 
@@ -74,6 +74,7 @@ function App() {
     dismissHint();
   }
   const { expression, error, isResult, history, angle } = state;
+  const suffix = continuedSuffix(state);
 
   const [copyStatus, setCopyStatus] = useState(null);
 
@@ -123,7 +124,7 @@ function App() {
         <div className="calculator-display">
           <div className="readout-label"><span>Expression</span><span>{scientificMode ? angle : 'BASIC'}</span></div>
           <div className="calculator-readout" data-testid="calculator-readout" role="group" aria-label="Calculator display" ref={readout} tabIndex={-1}>
-            {display(expression || '0')}
+            {display(suffix ? 'Ans' + suffix : expression || '0')}
           </div>
           <p className="calculator-error" role="status" aria-live="polite">
             {error || (isResult && copyStatus?.expression === expression ? copyStatus.message : null) || (isResult ? <span className="sr-only">Result: {display(expression)}</span> : null)}
@@ -170,6 +171,7 @@ function App() {
           <button type="button" className="history-clear"
             disabled={!history.length} onClick={() => dispatch({ type: 'clearHistory' })}>Clear history</button>
         </header>
+        {history.some(row => row.expression.startsWith('Ans')) && <p><strong>Ans</strong> means the previous answer at its stored precision.</p>}
         {history.length ? (
           <ol>
             {history.map(({ expression: input, result, angle: unit, precise }, index) => (

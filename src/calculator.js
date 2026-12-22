@@ -2,7 +2,7 @@ import { create, format, parseDependencies } from 'mathjs/number';
 
 const { parse } = create(parseDependencies);
 const maximumLength = 160;
-const numericToken = /(?<![a-z0-9_.])(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?(?![a-z0-9_.])/gi;
+const numericToken = /(?<![a-z0-9_.])(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?/gi;
 const precisionError = 'That integer is too large to represent exactly. Use a smaller integer.';
 const underflowError = 'That calculation is too close to zero to represent.';
 const maximumNodes = maximumLength * 2;
@@ -103,7 +103,7 @@ function evaluateNumber(expression, angle, answer) {
   for (const [literal] of expression.matchAll(numericToken)) {
     const value = real(Number(literal));
     if (value === 0 && /[1-9]/.test(literal.split(/e/i)[0])) throw new Error(underflowError);
-    if (/^\d+(?:\.0*)?$/.test(literal) && !Number.isSafeInteger(value)) throw new Error(precisionError);
+    if (/^\d+(?:\.0*)?(?:e[+-]?0+)?$/i.test(literal) && !Number.isSafeInteger(value)) throw new Error(precisionError);
   }
   let tree;
   try {
@@ -128,6 +128,13 @@ export const historyLimit = 12;
 export const initialState = { expression: '', error: '', isResult: false, angle: 'RAD', history: [] };
 const unaryPosition = prefix => !prefix || /[+*/^(-]$/.test(prefix);
 const binaryOperator = /^[+*/^-]$/;
+
+export function continuedSuffix(state) {
+  const answer = state.continued;
+  if (!answer || state.isResult || !state.expression.startsWith(answer.display)) return '';
+  const suffix = state.expression.slice(answer.display.length);
+  return binaryOperator.test(suffix[0] ?? '') ? suffix : '';
+}
 
 function splitOperand(expression) {
   if (expression.endsWith(')')) {
@@ -190,11 +197,10 @@ export function calculatorReducer(state, action) {
     if (!expression || state.isResult) return state;
     try {
       const answer = state.continued;
-      const suffix = answer && expression.slice(answer.display.length);
-      const linked = answer && expression.startsWith(answer.display) && binaryOperator.test(suffix?.[0] ?? '');
-      const precise = evaluateNumber(linked ? 'ans' + suffix : expression, state.angle, linked ? answer.precise : undefined);
+      const suffix = continuedSuffix(state);
+      const precise = evaluateNumber(suffix ? 'ans' + suffix : expression, state.angle, suffix ? answer.precise : undefined);
       const result = formatAnswer(precise);
-      const row = { expression, result, angle: state.angle };
+      const row = { expression: suffix ? 'Ans' + suffix : expression, result, angle: state.angle };
       if (Number(result) !== precise) row.precise = precise;
       return { ...state, expression: result, error: '', isResult: true, continued: { display: result, precise },
         history: [row, ...history].slice(0, historyLimit) };

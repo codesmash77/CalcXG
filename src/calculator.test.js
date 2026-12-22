@@ -123,3 +123,20 @@ test('reports unsafe integer, overflow, and zero underflow without suppressing r
   expect(calculate('0/1e300')).toBe('0');
   expect(calculate('0e-999')).toBe('0');
 });
+
+test('history distinguishes chained Ans from a newly entered negative power', () => {
+  const negative = action(type('0-2'), 'evaluate');
+  const chained = action(type('^2', negative), 'evaluate');
+  expect(chained.history[0]).toEqual({expression:'Ans^2',result:'4',angle:'RAD'});
+  expect(action(type('-2^2'), 'evaluate').history[0]).toEqual({expression:'-2^2',result:'-4',angle:'RAD'});
+  expect(action(type('*3', action(type('1/3'), 'evaluate')), 'evaluate').history[0].expression).toBe('Ans*3');
+});
+
+test('implicit multiplication cannot hide an unsafe integer or underflow', () => {
+  for (const expr of ['9007199254740993pi', '9007199254740993e0pi', '9007199254740993(2)'])
+    expect(() => calculate(expr)).toThrow(/integer/);
+  expect(() => calculate('1e-324pi')).toThrow(/too close to zero/);
+  expect(calculate('2pi')).toBe('6.2831853071796');
+  expect(calculate('2e2*pi')).toBe('628.31853071796');
+  expect(() => calculate('Ans^2')).toThrow();
+});
