@@ -2,6 +2,7 @@ import {askCalc,activeCalculatorBuild,calcWorkerBuild} from './calculatorUpdateW
 import {release,calcGenerationKey,canForceCalculator,reserveCalcGeneration,cancelCalcGeneration} from './calculatorWriteGuard';
 import {formatAnswer,formatLegacyAnswer,isStoredExpression} from './calculator';
 import {validLook} from './themes';
+import {sanitizeFxState} from './fxRates';
 export const AUTO_RESUME_KEY='calcxg.auto-resume.v1';
 const validBuild=/^[a-f0-9]{12}$/;
 const expressionGrammar=/^[0-9a-z.+*/^()\s-]*$/;
@@ -13,7 +14,7 @@ export function encodeResume(target,value){
   [formatAnswer(value.continued.precise),formatLegacyAnswer(value.continued.precise)].includes(value.continued.display)&&
   (value.expression===value.continued.display||value.expression.startsWith(value.continued.display)&&/^[+*/^-]/.test(value.expression.slice(value.continued.display.length)))?{display:value.continued.display,precise:value.continued.precise}:undefined;
  if(value.isResult&&(!value.expression||!Number.isFinite(Number(value.expression))))return null;
- return {version:1,target,created:Date.now(),expression:value.expression,isResult:Boolean(value.isResult),error:typeof value.error==='string'?value.error.slice(0,220):'',continued,scientific:Boolean(value.scientific),
+ return {version:1,target,created:Date.now(),expression:value.expression,isResult:Boolean(value.isResult),error:typeof value.error==='string'?value.error.slice(0,220):'',continued,scientific:Boolean(value.scientific),currencyMode:Boolean(value.currencyMode),currency:value.currency?sanitizeFxState(value.currency):undefined,
   look:validLook(value.look)?value.look:undefined,tone:value.tone==='light'||value.tone==='dark'?value.tone:undefined,motion:['system','on','still'].includes(value.motion)?value.motion:undefined,
   historyQuery:typeof value.historyQuery==='string'?value.historyQuery.slice(0,160):undefined,resultExpression:typeof value.resultExpression==='string'&&value.resultExpression.length<=160&&isStoredExpression(value.resultExpression)?value.resultExpression:undefined,
   scroll:Number.isFinite(value.scroll)?Math.max(0,Math.min(value.scroll,1000000)):0};

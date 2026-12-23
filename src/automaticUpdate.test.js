@@ -17,3 +17,9 @@ test('rejects malformed snapshots and expired no-nonce restores without touching
  history.replaceState(null,'','/?__calc_refresh='+nonce);sessionStorage.setItem(AUTO_RESUME_KEY,JSON.stringify({...valid,nonce,created:Date.now()-180000}));
  expect(readResume(build)).toBeNull();expect(localStorage.getItem('calcxg.settings.v1')).toBe('{"version":1,"history":[]}');localStorage.clear();
 });
+test('preserves currency mode and sanitized local conversion preferences during validated successor resume',()=>{
+ const r=encodeResume(build,{expression:'12',isResult:true,currencyMode:true,currency:{amount:'10.25',base:'AED',targets:['USD','EUR','USD','AED']}});
+ expect(r.currencyMode).toBe(true);expect(r.currency).toEqual({amount:'10.25',base:'AED',targets:['USD','EUR']});
+ const corrupted=encodeResume(build,{expression:'',currencyMode:true,currency:{amount:'<script>',base:'invalid',targets:['USD','XXX']}});
+ expect(corrupted.currency).toEqual({amount:'1',base:'USD',targets:['AED']});
+});

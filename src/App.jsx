@@ -11,6 +11,8 @@ import {ThemeScene} from './ThemeScene';
 import {ThemeInstrument} from './ThemeInstrument';
 import {CommandContent} from './CommandIcon';
 import {encodeResume,readResume,consumeResume} from './automaticUpdate';
+import {readFxState,sanitizeFxState,writeFxState} from './fxRates';
+const CurrencyPanel=React.lazy(()=>import('./CurrencyPanel'));
 
 const keypad = [
   ['AC', 'Clear all', 'clear'], ['±', 'Change sign', 'sign'], ['%', 'Percent', 'percent'], ['÷', 'Divide', 'input', '/'],
@@ -66,6 +68,11 @@ function App() {
   const resume=useRef(undefined);if(resume.current===undefined)resume.current=readResume();
   const [state, dispatch] = useReducer(calculatorReducer,resume.current,snapshot=>{const base=restoreCalculator();return snapshot?{...base,expression:snapshot.expression,isResult:snapshot.isResult,error:snapshot.error,continued:snapshot.continued,resultExpression:snapshot.resultExpression}:base;});
   const [scientificMode, setScientificMode] = useState(()=>Boolean(resume.current?.scientific));
+  const [currencyMode,setCurrencyMode]=useState(()=>Boolean(resume.current?.currencyMode));
+  const [fxState,setFxState]=useState(()=>resume.current?.currency?sanitizeFxState(resume.current.currency):readFxState());
+  const fxSaved=useRef(true);
+  useEffect(()=>{fxSaved.current=writeFxState(fxState)},[fxState]);
+  function chooseCalcMode(science){setCurrencyMode(false);setScientificMode(science)}
   useEffect(()=>{if(!resume.current)return;consumeResume();const top=resume.current.scroll;let frame=requestAnimationFrame(()=>{frame=requestAnimationFrame(()=>window.scrollTo({top:Math.min(top,Math.max(0,document.documentElement.scrollHeight-innerHeight)),behavior:'auto'}))});return()=>cancelAnimationFrame(frame)},[]);
   const [theme,setTheme]=useState(()=>{try{return resume.current?.tone||(localStorage.getItem('calcxg.theme.v1')==='light'?'light':'dark')}catch{return 'dark'}});
   const [look,setLook]=useState(()=>{try{const value=localStorage.getItem('calcxg.look.v1');return resume.current?.look||(validLook(value)?value:defaultLook)}catch{return defaultLook}});
@@ -109,7 +116,7 @@ function App() {
   const [historyQuery,setHistoryQuery]=useState(()=>resume.current?.historyQuery||'');
   const query=historyQuery.trim().toLowerCase();
   const visibleHistory=history.filter(row=>!query||[row.expression,row.result,row.angle,display(row.expression),display(row.result)].some(value=>value.toLowerCase().includes(query)));
-  const latestCalculation=useRef(null);latestCalculation.current={expression,error,isResult,history,angle,memory,historyQuery,resultExpression:state.resultExpression,continued:state.continued,scientific:scientificMode,look,tone:theme,motion};
+  const latestCalculation=useRef(null);latestCalculation.current={expression,error,isResult,history,angle,memory,historyQuery,resultExpression:state.resultExpression,continued:state.continued,scientific:scientificMode,currencyMode,currency:fxState,look,tone:theme,motion};
   const storage=useRef(calculatorStorageToken());
   const savedState=useRef({history,angle,memory});
   const saveQueue=useRef(Promise.resolve());
@@ -118,6 +125,7 @@ function App() {
   const beforeUpdate=async()=>{
     await saveQueue.current;
     const latest=latestCalculation.current;
+    if(latest.currencyMode&&!fxSaved.current)throw Error('This window cannot persist the currency settings. Keep this tab open until storage becomes available.');
     if(latest.expression&&(!latest.isResult||latest.error))throw Error('Finish the expression or clear it before updating. Unsaved calculations will not be discarded.');
     const actual=calculatorStorageToken();
     // A remote tab may have saved newer history while this window has not
@@ -131,6 +139,7 @@ function App() {
     await saveQueue.current;
     const latest=latestCalculation.current,actual=calculatorStorageToken();
     if(document.querySelector('dialog[open]'))return null;
+    if(latest.currencyMode&&!fxSaved.current)return null;
     if(!actual.ok||!storage.current.ok||savedState.current.history!==latest.history||savedState.current.angle!==latest.angle||savedState.current.memory!==latest.memory)return null;
     if(!allowTransient&&latest.expression&&(!latest.isResult||latest.error))return null;
     return encodeResume(target,{...latest,scroll:window.scrollY});
@@ -190,7 +199,7 @@ function App() {
 
   useEffect(() => {
     function handleKey(event) {
-      if (document.querySelector('dialog[open]')) return;
+      if (currencyMode || document.querySelector('dialog[open]')) return;
       const action = keyAction(event);
       if (action) {
         event.preventDefault();
@@ -202,10 +211,10 @@ function App() {
     }
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, []);
+  }, [currencyMode]);
 
   return (
-    <main className="calculator-shell" data-theme={theme} data-look={look} data-motion={motion} data-scientific={scientificMode?'true':'false'} data-transition={previousScene?'true':'false'}>
+    <main className="calculator-shell" data-theme={theme} data-look={look} data-motion={motion} data-scientific={!currencyMode&&scientificMode?'true':'false'} data-mode={currencyMode?'currency':scientificMode?'scientific':'basic'} data-transition={previousScene?'true':'false'}>
       {previousScene&&<ThemeScene key={previousScene.look+'-'+previousScene.tone} look={previousScene.look} tone={previousScene.tone} previous/>}
       <ThemeScene key={look+'-'+theme} look={look} tone={theme} enter={Boolean(previousScene)}/>
       <div className="console-chassis">
@@ -236,10 +245,11 @@ function App() {
         {historyIssue&&<aside className="calculator-hint" aria-label="History warning"><p role="alert">{historyIssue}</p><button type="button" onClick={downloadHistoryBackup}>Download this tab’s history</button><button type="button" onClick={()=>{if(window.confirm('Reload saved history and discard any unsaved calculation in this tab?'))window.location.reload();}}>Reload saved history</button></aside>}
         <div className="calculator-controls">
           <div className="segmented" role="group" aria-label="Keypad mode">
-            <button type="button" aria-pressed={!scientificMode} onClick={() => setScientificMode(false)}>Basic</button>
-            <button type="button" aria-pressed={scientificMode} onClick={() => setScientificMode(true)}>Scientific</button>
+            <button type="button" aria-pressed={!currencyMode&&!scientificMode} onClick={() => chooseCalcMode(false)}>Basic</button>
+            <button type="button" aria-pressed={!currencyMode&&scientificMode} onClick={() => chooseCalcMode(true)}>Scientific</button>
+            <button type="button" aria-pressed={currencyMode} onClick={() => setCurrencyMode(true)}>Currency</button>
           </div>
-          {scientificMode && (
+          {!currencyMode&&scientificMode && (
             <div className="segmented segmented--angle" role="group" aria-label="Angle unit">
               <button type="button" aria-label="Degrees" aria-pressed={angle === 'DEG'}
                 onClick={() => dispatch({ type: 'angle', value: 'DEG' })}>DEG</button>
@@ -248,6 +258,7 @@ function App() {
             </div>
           )}
         </div>
+        {currencyMode?<React.Suspense fallback={<p role="status">Opening currency desk…</p>}><CurrencyPanel value={fxState} onChange={setFxState}/></React.Suspense>:<>
         <div className="calculator-display">
           <div className="readout-label"><span>Expression</span><span>{scientificMode ? angle : 'BASIC'}</span></div>
           {isResult&&state.resultExpression&&<div className="actual-equation">{display(state.resultExpression)} =</div>}
@@ -291,6 +302,7 @@ function App() {
         <KeyGrid keys={keypad} label="Calculator keypad" dispatch={dispatch} />
         </div>
         <p className="calculator-help"><kbd>Enter</kbd> solve <kbd>Backspace</kbd> edit <kbd>Esc</kbd> clear</p>
+        </>}
       </section>
       <section className="calculator-history" id="calculator-history" tabIndex={-1} aria-labelledby="history-title">
         <header>
@@ -308,7 +320,7 @@ function App() {
                   aria-label={'Recall result ' + display(result) + ' for ' + display(input) + ' in ' + (unit === 'DEG' ? 'degrees' : 'radians')}
                   onClick={() => {
                     dispatch({ type: 'recall', value: result, precise, source: input });
-                    readout.current?.focus();
+                    if(currencyMode){setCurrencyMode(false);requestAnimationFrame(()=>readout.current?.focus());}else readout.current?.focus();
                   }}>
                   <span>{display(input)} = <small>{unit}</small></span><strong>{display(result)}</strong>
                 </button>
@@ -341,6 +353,7 @@ function App() {
           <div><dt>Degrees or radians</dt><dd>Choose <strong>DEG</strong> for degrees or <strong>RAD</strong> for radians. In DEG, try <code>sin(30)</code> to get <code>0.5</code>.</dd></div>
           <div><dt>Recall a calculation</dt><dd>Tap a row in <strong>History</strong> to reuse its result. History stays in this browser. <strong>Clear history</strong> removes the saved list; AC does not.</dd></div>
           <div><dt>Memory</dt><dd>M+ and M− evaluate and add or subtract the current value from memory. MR recalls its exact value into an empty display or after an operator. MC clears memory. Search history by expression or result.</dd></div>
+          <div><dt>Currency converter</dt><dd>Choose Currency, enter an amount, select a source and add one or more targets. Swap any pair or remove a target. Conversion is local; the indicative provider quotes are delayed and their observation time appears for every currency. Saved quotes are labeled offline.</dd></div>
           <div><dt>Appearance and motion</dt><dd>Open <strong>Styles</strong> to choose one of 13 visual worlds. The sun/moon control switches dark or light. Motion Auto follows your device; On keeps animations moving and Still stops them. Your calculation and history stay unchanged.</dd></div>
           <div><dt>Install and use offline</dt><dd>Use your browser’s Install or Add to Home Screen option if offered. Once the first online visit finishes loading, CalcXG can work offline in supported browsers.</dd></div>
         </dl>
