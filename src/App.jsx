@@ -7,6 +7,7 @@ import './App.css';
 import './Themes.css';
 import {themes, validLook, defaultLook, themeFor} from './themes';
 import {ThemeScene} from './ThemeScene';
+import {CommandContent} from './CommandIcon';
 import {encodeResume,readResume,consumeResume} from './automaticUpdate';
 
 const keypad = [
@@ -211,14 +212,21 @@ function App() {
               <h1 id="calculator-title">Calc<span>XG</span></h1>
             </div>
           </div>
-          <div className="calculator-links">
-            <button type="button" className="guide-trigger visual-theme-trigger" ref={lookButton} aria-haspopup="dialog" aria-label={'Choose visual theme, currently '+themeFor(look).name} onClick={()=>lookDialog.current?.showModal()}>Styles</button>
-            <button type="button" className="guide-trigger calculator-theme" onClick={toggleTheme} aria-label={theme==='dark'?'Switch to light theme':'Switch to dark theme'}>{theme==='dark'?'☀':'☾'}</button>
-            <button type="button" ref={helpButton} className="guide-trigger" aria-haspopup="dialog" onClick={openGuide}>Help</button>
-            <a className="history-jump" href="#calculator-history">History <span aria-hidden="true">↓</span></a>
-          </div>
+          <nav className="command-rail" aria-label="Calculator controls">
+            <div className="command-cluster" role="group" aria-label="Appearance">
+              <button type="button" className="guide-trigger command-control visual-theme-trigger" ref={lookButton} aria-haspopup="dialog" aria-label={'Choose visual theme, currently '+themeFor(look).name} title={'Choose visual theme · '+themeFor(look).name} onClick={()=>lookDialog.current?.showModal()}><CommandContent icon="styles" caption="Styles"/></button>
+              <button type="button" className="guide-trigger command-control calculator-theme" onClick={toggleTheme} aria-label={theme==='dark'?'Switch to light theme':'Switch to dark theme'} title={theme==='dark'?'Switch to light theme':'Switch to dark theme'}><CommandContent icon={theme==='dark'?'light':'dark'} caption={theme==='dark'?'Light':'Dark'}/></button>
+            </div>
+            <div className="command-cluster" role="group" aria-label="Navigation and help">
+              <button type="button" ref={helpButton} className="guide-trigger command-control" aria-haspopup="dialog" title="Calculator help" onClick={openGuide}><CommandContent icon="help" caption="Help"/></button>
+              <a className="history-jump command-control" href="#calculator-history" title="Jump to calculation history"><CommandContent icon="history" caption="History"/></a>
+            </div>
+            <div className="command-cluster" role="group" aria-label="Motion and updates">
+              <button type="button" className="guide-trigger command-control command-motion" data-motion-state={motion} onClick={toggleMotion} aria-label={'Background motion: '+(motion==='system'?'System':motion==='on'?'On':'Still')} title={'Background motion · '+(motion==='system'?'Device setting':motion==='on'?'On':'Still')}><CommandContent icon="motion" caption="Motion" status/></button>
+              <UpdateCenter triggerClass="guide-trigger command-control command-update" triggerContent={({waiting})=><CommandContent icon="updates" caption="Updates" status={waiting}/>} beforeReload={beforeUpdate} autoReady={!expression||isResult&&!error} prepareAutoReload={prepareAutoReload}/>
+            </div>
+          </nav>
         </header>
-        <div className="calc-update-strip"><button type="button" className="guide-trigger motion-toggle" onClick={toggleMotion} aria-label={'Background motion: '+(motion==='system'?'System':motion==='on'?'On':'Still')}><span aria-hidden="true" className="motion-indicator">◉</span> Motion {motion==='system'?'Auto':motion==='on'?'On':'Still'}</button><UpdateCenter triggerClass="guide-trigger" beforeReload={beforeUpdate} autoReady={!expression||isResult&&!error} prepareAutoReload={prepareAutoReload}/></div>
         {historyIssue&&<aside className="calculator-hint" aria-label="History warning"><p role="alert">{historyIssue}</p><button type="button" onClick={downloadHistoryBackup}>Download this tab’s history</button><button type="button" onClick={()=>{if(window.confirm('Reload saved history and discard any unsaved calculation in this tab?'))window.location.reload();}}>Reload saved history</button></aside>}
         <div className="calculator-display">
           <div className="readout-label"><span>Expression</span><span>{scientificMode ? angle : 'BASIC'}</span></div>

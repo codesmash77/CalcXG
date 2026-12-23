@@ -148,3 +148,19 @@ test('presents a coherent accessible right-hand arithmetic rail without dropping
  expect(within(screen.getByRole('group',{name:'Scientific keypad'})).getAllByRole('button')).toHaveLength(12);
  expect(screen.getByRole('button',{name:'Sine'})).toHaveClass('key--function');
 });
+
+test('groups all six command rail actions with accessible names',()=>{
+ render(<App/>);
+ const rail=screen.getByRole('navigation',{name:'Calculator controls'});
+ expect(within(rail).getByRole('group',{name:'Appearance'})).toBeInTheDocument();
+ expect(within(rail).getByRole('button',{name:/Choose visual theme, currently/})).toBeInTheDocument();
+ expect(within(rail).getByRole('button',{name:'Switch to light theme'})).toBeInTheDocument();
+ expect(within(rail).getByRole('button',{name:'Help'})).toBeInTheDocument();
+ expect(within(rail).getByRole('link',{name:'History'})).toHaveAttribute('href','#calculator-history');
+ expect(within(rail).getByRole('button',{name:'Background motion: System'})).toBeInTheDocument();
+ expect(within(rail).getByRole('button',{name:'Updates'})).toBeInTheDocument();
+ click('Switch to light theme');
+ expect(within(rail).getByRole('button',{name:'Switch to dark theme'})).toBeInTheDocument();
+ click('Background motion: System');
+ expect(within(rail).getByRole('button',{name:'Background motion: On'})).toBeInTheDocument();
+});

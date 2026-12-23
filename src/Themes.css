@@ -324,3 +324,92 @@
  .calculator-shell[data-look="arcade"][data-theme][data-scientific="true"],
  .calculator-shell[data-look="scroll"][data-theme][data-scientific="true"]{grid-template-columns:minmax(0,49rem)}
 }
+
+/* A single icon-led command rail replaces the scattered toolbar pills.
+   Three quiet clusters share one surface and keep 44px touch controls. */
+.calculator-shell[data-look][data-theme] .calculator-header{
+ gap:.7rem;align-items:center;justify-content:space-between;
+}
+.calculator-shell[data-look][data-theme] .command-rail{
+ --command-bg:color-mix(in srgb,var(--look-panel) 84%,var(--look-key));
+ --command-ink:var(--look-ink);
+ --command-divider:var(--keycap-edge);
+ --command-hover:var(--look-key);
+ --command-focus:var(--look-accent);
+ --command-signal:var(--look-accent);
+ display:grid;grid-template-columns:repeat(3,minmax(88px,1fr));
+ flex:1 1 17rem;min-width:0;max-width:26rem;width:100%;
+ background:var(--command-bg);color:var(--command-ink);
+ border:1px solid var(--command-divider);border-radius:var(--keycap-radius);
+ padding:2px;box-shadow:none;isolation:isolate;
+}
+.calculator-shell[data-look][data-theme] .command-cluster{
+ display:grid;grid-template-columns:repeat(2,minmax(44px,1fr));align-items:stretch;min-width:0;
+}
+.calculator-shell[data-look][data-theme] .command-cluster + .command-cluster{
+ border-inline-start:1px solid var(--command-divider);
+}
+.calculator-shell[data-look][data-theme] .command-rail .command-control{
+ position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;
+ min-width:44px;min-height:44px;width:100%;padding:3px 1px 4px;line-height:1;
+ background:transparent;color:var(--command-ink);border:none;border-radius:4px;box-shadow:none;
+ text-decoration:none;touch-action:manipulation;cursor:pointer;transition:background-color 100ms ease;
+}
+.calculator-shell[data-look][data-theme] .command-icon{
+ flex:none;display:block;width:20px;height:20px;color:var(--command-ink);
+ transition:transform 100ms ease;
+}
+.calculator-shell[data-look][data-theme] .command-caption{
+ font:650 .68rem/1.1 var(--calc-type);letter-spacing:0;white-space:nowrap;color:var(--command-ink);
+}
+.calculator-shell[data-look][data-theme] .command-rail .command-control:hover{
+ background:var(--command-hover);color:var(--command-ink);
+}
+.calculator-shell[data-look][data-theme] .command-rail .command-control:active .command-icon{transform:scale(.93)}
+.calculator-shell[data-look][data-theme] .command-rail .command-control:focus-visible{
+ outline:2px solid var(--command-focus);outline-offset:-2px;z-index:1;
+}
+.calculator-shell[data-look][data-theme] .command-status{
+ position:absolute;top:5px;right:7px;width:5px;height:5px;border-radius:50%;background:var(--command-signal);
+}
+.calculator-shell[data-look][data-theme] .command-motion[data-motion-state="system"] .command-status{
+ background:transparent;border:1px solid var(--command-signal);
+}
+.calculator-shell[data-look][data-theme] .command-motion[data-motion-state="still"] .command-status{opacity:.32}
+.calculator-shell[data-look][data-theme] .command-update[data-update-pending="true"] .command-status{
+ box-shadow:0 0 0 2px color-mix(in srgb,var(--command-signal) 25%,transparent);
+}
+.calculator-shell[data-look="street"][data-theme] .command-rail{
+ --command-bg:#181b1d;--command-ink:#f8e77e;--command-divider:#66604b;
+ --command-hover:#343129;--command-focus:#f8e77e;--command-signal:#ffeb3d;
+ border-radius:3px 3px 3px 10px;
+}
+.calculator-shell[data-look="street"][data-theme] .command-rail .command-control:focus-visible{
+ outline-color:var(--command-focus);
+}
+/* On the smallest phone, stack each two-control cluster vertically instead
+   of shrinking the icons or requiring sideways scrolling. */
+@media(max-width:360px){
+ .calculator-shell[data-look][data-theme] .command-rail{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .calculator-shell[data-look][data-theme] .command-cluster{grid-template-columns:minmax(44px,1fr)}
+ .calculator-shell[data-look][data-theme] .command-cluster .command-control + .command-control{
+  border-top:1px solid var(--command-divider);border-radius:0 0 4px 4px;
+ }
+}
+@media(prefers-reduced-motion:reduce){
+ .calculator-shell[data-look][data-theme] .command-rail .command-control,
+ .calculator-shell[data-look][data-theme] .command-icon{transition:none}
+}
+/* Size to the actual console, not just the screen: Crystal's right-hand
+   console and narrow embedded windows must not squeeze command targets. */
+.calculator-shell[data-look][data-theme] .calculator-header{container-type:inline-size;container-name:calc-command-head}
+@container calc-command-head (max-width:284px){
+ .calculator-shell[data-look][data-theme] .command-rail{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .calculator-shell[data-look][data-theme] .command-cluster{grid-template-columns:minmax(44px,1fr)}
+ .calculator-shell[data-look][data-theme] .command-cluster .command-control + .command-control{
+  border-top:1px solid var(--command-divider);border-radius:0 0 4px 4px;
+ }
+}
+@media(min-width:821px){
+ .calculator-shell[data-look="crystal"][data-theme]{grid-template-columns:minmax(0,19rem) minmax(0,28rem)}
+}

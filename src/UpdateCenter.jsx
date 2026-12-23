@@ -14,7 +14,7 @@ function blocked(reason){
  if(reason==='windows')return 'The current app window could not be safely identified. Check again from CalcXG.';
  return 'Safe Force update could not be verified. Finish or copy current work, close every CalcXG window, then reopen normally.';
 }
-export function UpdateCenter({beforeReload,autoReady=false,prepareAutoReload,availableHint=false,triggerClass=''}) {
+export function UpdateCenter({beforeReload,autoReady=false,prepareAutoReload,availableHint=false,triggerClass='',triggerContent}) {
  const dialog=useRef(null),trigger=useRef(null),busyRef=useRef(false),candidate=useRef(null),forceTarget=useRef(null),prepared=useRef(false);
  const [waiting,setWaiting]=useState(false),[forceReady,setForceReady]=useState(false),[phase,setPhase]=useState('idle'),[message,setMessage]=useState(initial),[busy,setBusy]=useState(false);
  const status=(p,text)=>{setPhase(p);setMessage(text)};
@@ -125,7 +125,7 @@ export function UpdateCenter({beforeReload,autoReady=false,prepareAutoReload,ava
  const locked=busy||prepared.current;
  const close=()=>{if(!locked)dialog.current?.close();};
  return <>
-  <button type="button" className={triggerClass} ref={trigger} onClick={open} aria-haspopup="dialog">{waiting?'Updates available':'Updates'}</button>
+  <button type="button" className={triggerClass} ref={trigger} onClick={open} aria-haspopup="dialog" aria-label={waiting?'Updates available':'Updates'} title={waiting?'An update is ready':'Check app updates'} data-update-pending={waiting || undefined}>{triggerContent?triggerContent({waiting}):waiting?'Updates available':'Updates'}</button>
   <dialog className="safe-update-dialog" ref={dialog} aria-label="App updates" onCancel={e=>{if(locked)e.preventDefault();}} onClose={()=>trigger.current?.focus({preventScroll:true})}>
    <header><h2>App updates</h2>{!locked&&<button type="button" onClick={close}>Close</button>}</header>
    <p className="safe-update-version">Build {release}</p><p className="safe-update-status" role="status" aria-live="polite">{message}</p>
