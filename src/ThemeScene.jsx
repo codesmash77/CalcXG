@@ -1,5 +1,6 @@
 import React,{useEffect,useId,useState} from 'react';
 import {themePlate} from './themes';
+import ScenicBackdrop from './ScenicBackdrop';
 
 const circlePoints=(n,r,cx=800,cy=500)=>Array.from({length:n},(_,i)=>{const a=2*Math.PI*i/n;return [cx+r*Math.cos(a),cy+r*Math.sin(a)]});
 const polarPath=(n,r,cx=800,cy=500)=>circlePoints(n,r,cx,cy).map(([x,y])=>x.toFixed(1)+','+y.toFixed(1)).join(' ');
@@ -106,7 +107,7 @@ function Iris(){
  </>
 }
 const sceneMap={mechanical:Mechanical,arcade:Arcade,crystal:Crystal,amber:Amber,runeglass:Runeglass,infinity:Infinity,eclipse:Eclipse,scroll:Scroll,storm:Storm,iris:Iris};
-export function ThemeScene({look,tone,previous=false,enter=false}){
+export const ThemeScene=React.memo(function ThemeScene({look,tone,previous=false,enter=false}){
  const plate=themePlate(look,tone),[failed,setFailed]=useState(false),[ready,setReady]=useState(false);const id=useId().replace(/[:]/g,'');
  useEffect(()=>{if(!failed)return;const retry=()=>setFailed(false);window.addEventListener('online',retry,{once:true});return()=>window.removeEventListener('online',retry);},[failed]);
  // On the very first visit the artwork can load before the new worker
@@ -114,12 +115,13 @@ export function ThemeScene({look,tone,previous=false,enter=false}){
  useEffect(()=>{if(!plate||previous||!('serviceWorker' in navigator)||navigator.serviceWorker.controller)return;const save=()=>{if(navigator.serviceWorker.controller)void fetch(plate,{cache:'no-store',credentials:'same-origin'}).catch(()=>{});};navigator.serviceWorker.addEventListener('controllerchange',save,{once:true});return()=>navigator.serviceWorker.removeEventListener('controllerchange',save);},[plate,previous]);
  const Scene=sceneMap[look]||Transit,city=['transit','tactical','street'].includes(look);
  return <div className={'theme-scene '+(previous?'scene-previous':'scene-current')+(enter?' scene-enter':'')} data-scene={look} data-tone={tone} aria-hidden="true">
-  {plate&&!failed&&<img className="theme-art-plate scene-motion" data-scene-motion="art-parallax" src={plate} alt="" decoding="async" data-ready={ready} onLoad={()=>setReady(true)} onError={()=>{setFailed(true);setReady(false)}}/>}
+  {plate&&!failed&&<img className="theme-art-plate scene-motion" data-scene-motion="art-parallax" src={plate} alt="" decoding="async" data-ready={ready} onLoad={e=>{const image=e.currentTarget;if(typeof image.decode==='function')image.decode().catch(()=>{}).then(()=>{if(image.isConnected)setReady(true)});else setReady(true)}} onError={()=>{setFailed(true);setReady(false)}}/>}
   <svg className="theme-vector-scene" viewBox="0 0 1600 1000" preserveAspectRatio="xMaxYMid slice" focusable="false">
    <defs><radialGradient id={id+'-ambient'}><stop offset="0" stopColor="var(--scene-accent)" stopOpacity=".19"/><stop offset="1" stopColor="var(--scene-base)" stopOpacity="0"/></radialGradient></defs>
+   {!ready&&<ScenicBackdrop look={look}/>}
    <g className="scene-motion scene-pulse" data-scene-motion="atmosphere"><ellipse cx="1220" cy="540" rx="580" ry="410" fill={'url(#'+id+'-ambient)'} opacity=".7"/></g>
    <Scene kind={look}/>
   </svg>
   {city&&<><div className="scene-motion scene-transport transport-a" data-scene-motion="traffic-a"/><div className="scene-motion scene-transport transport-b" data-scene-motion="traffic-b"/><div className="scene-motion scene-transport transport-c" data-scene-motion="courier"/><div className="scene-motion scene-rain" data-scene-motion="foreground-rain"/></>}
  </div>
-}
+});

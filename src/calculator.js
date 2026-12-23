@@ -149,7 +149,7 @@ export function calculate(expression, angle = 'RAD') {
 }
 
 export const historyLimit = 12;
-export const initialState = { expression: '', error: '', isResult: false, angle: 'RAD', history: [] };
+export const initialState = { expression: '', error: '', isResult: false, angle: 'RAD', history: [], memory: null };
 const unaryPosition = prefix => !prefix || /[+*/^(-]$/.test(prefix);
 const binaryOperator = /^[+*/^-]$/;
 const numericEnd=/(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/;
@@ -244,16 +244,43 @@ function toggleSign(expression) {
 export function calculatorReducer(state, action) {
   const { expression, history } = state;
   const edit = (next, continued = undefined) => next.length <= maximumLength
-    ? { ...state, expression: next, error: '', isResult: false, continued }
+    ? { ...state, expression: next, error: '', isResult: false, continued, resultExpression: undefined }
     : { ...state, error: 'Maximum length is 160 characters.' };
-  if (action.type === 'clear') return { ...initialState, angle: state.angle, history };
+  if (action.type === 'clear') return { ...initialState, angle: state.angle, history, memory: state.memory };
   if (action.type === 'angle' && (action.value === 'DEG' || action.value === 'RAD')) {
     return { ...state, angle: action.value };
   }
   if (action.type === 'clearHistory') return { ...state, history: [] };
+  if (action.type === 'memoryClear') return { ...state, memory: null };
+  if (action.type === 'memoryAdd' || action.type === 'memorySubtract') {
+    if (!expression) return { ...state, error: 'Enter a value before storing memory.' };
+    try {
+      if (state.error) throw Error('Correct the expression before storing memory.');
+      const suffix = continuedSuffix(state);
+      const value = state.isResult ? (state.continued?.precise ?? Number(expression))
+        : evaluateNumber(suffix ? 'ans' + suffix : expression, state.angle, suffix ? state.continued.precise : undefined);
+      const current = state.memory ?? 0;
+      const next = current + (action.type === 'memoryAdd' ? value : -value);
+      if (!Number.isFinite(next) || (Number.isSafeInteger(current) && Number.isSafeInteger(value) && !Number.isSafeInteger(next)))
+        throw Error('Memory result exceeds supported numeric precision.');
+      return { ...state, memory: next, error: '' };
+    } catch (error) { return { ...state, error: error.message }; }
+  }
+  if (action.type === 'memoryRecall') {
+    if (!Number.isFinite(state.memory)) return { ...state, error: 'Memory is empty.' };
+    const precise = state.memory;
+    if (!expression || state.isResult) {
+      const result = formatAnswer(precise);
+      return { ...edit(result, {display: result, precise}), isResult: true };
+    }
+    if (!unaryPosition(expression) || incompleteExponent.test(expression))
+      return { ...state, error: 'Add an operator before recalling memory.' };
+    const number = Number.isInteger(precise) && !Number.isSafeInteger(precise) ? precise.toExponential() : String(precise);
+    return edit(expression + '(' + number + ')', state.continued);
+  }
   if (action.type === 'recall') {
     const precise = action.precise ?? Number(action.value);
-    return { ...edit(action.value, { display: action.value, precise }), isResult: true };
+    return { ...edit(action.value, { display: action.value, precise }), isResult: true, resultExpression: action.source };
   }
   if (action.type === 'backspace') {
     const next = expression.slice(0, -1);
@@ -283,7 +310,7 @@ export function calculatorReducer(state, action) {
       const row = { expression: suffix ? 'Ans' + suffix : expression, result, angle: state.angle };
       if (Number(result) !== precise) row.precise = precise;
       return { ...state, expression: result, error: '', isResult: true, continued: { display: result, precise },
-        history: [row, ...history].slice(0, historyLimit) };
+        history: [row, ...history].slice(0, historyLimit), resultExpression: row.expression };
     } catch (error) {
       return { ...state, error: error.message };
     }

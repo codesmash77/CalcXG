@@ -122,8 +122,7 @@ test('all thirteen visual styles and independent tone/motion choices preserve cu
     expect(readout()).toHaveTextContent('55÷−');
     expect(screen.getByRole('button',{name:/Recall result 5/})).toBeInTheDocument();
     const instrument=first.container.querySelector('.theme-instrument');
-    if([0,4,10].includes(i))expect(instrument).toBeNull();
-    else {expect(instrument).toHaveAttribute('aria-hidden','true');expect(instrument.querySelectorAll('button,input,a')).toHaveLength(0);expect(instrument.querySelector('.scene-motion')).not.toBeNull();}
+    {expect(instrument).toHaveAttribute('aria-hidden','true');expect(instrument.querySelectorAll('button,input,a')).toHaveLength(0);expect(instrument.querySelector('.scene-motion')).not.toBeNull();}
   }
   expect(screen.getByRole('main')).toHaveAttribute('data-look','iris');
   click('Switch to light theme');expect(screen.getByRole('main')).toHaveAttribute('data-theme','light');

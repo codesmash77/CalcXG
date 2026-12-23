@@ -1,10 +1,11 @@
 import { saveCalculatorProtected, calcGenerationKey, isCalcGenerationWritable } from './calculatorWriteGuard';
 import React, { useEffect, useReducer, useRef, useState } from 'react';
-import { calculatorReducer, continuedSuffix } from './calculator';
+import { calculatorReducer, continuedSuffix, formatAnswer } from './calculator';
 import { restoreCalculator, calculatorStorageToken, calculatorStorageKey } from './calculatorStorage';
 import { UpdateCenter } from './UpdateCenter';
 import './App.css';
 import './Themes.css';
+import './ApprovedConsole.css';
 import {themes, validLook, defaultLook, themeFor} from './themes';
 import {ThemeScene} from './ThemeScene';
 import {ThemeInstrument} from './ThemeInstrument';
@@ -63,7 +64,7 @@ function KeyGrid({ keys, label, dispatch, kind = 'basic' }) {
 
 function App() {
   const resume=useRef(undefined);if(resume.current===undefined)resume.current=readResume();
-  const [state, dispatch] = useReducer(calculatorReducer,resume.current,snapshot=>{const base=restoreCalculator();return snapshot?{...base,expression:snapshot.expression,isResult:snapshot.isResult,error:snapshot.error,continued:snapshot.continued}:base;});
+  const [state, dispatch] = useReducer(calculatorReducer,resume.current,snapshot=>{const base=restoreCalculator();return snapshot?{...base,expression:snapshot.expression,isResult:snapshot.isResult,error:snapshot.error,continued:snapshot.continued,resultExpression:snapshot.resultExpression}:base;});
   const [scientificMode, setScientificMode] = useState(()=>Boolean(resume.current?.scientific));
   useEffect(()=>{if(!resume.current)return;consumeResume();const top=resume.current.scroll;let frame=requestAnimationFrame(()=>{frame=requestAnimationFrame(()=>window.scrollTo({top:Math.min(top,Math.max(0,document.documentElement.scrollHeight-innerHeight)),behavior:'auto'}))});return()=>cancelAnimationFrame(frame)},[]);
   const [theme,setTheme]=useState(()=>{try{return resume.current?.tone||(localStorage.getItem('calcxg.theme.v1')==='light'?'light':'dark')}catch{return 'dark'}});
@@ -104,10 +105,13 @@ function App() {
     dialog.showModal();
     dismissHint();
   }
-  const { expression, error, isResult, history, angle } = state;
-  const latestCalculation=useRef(null);latestCalculation.current={expression,error,isResult,history,angle,continued:state.continued,scientific:scientificMode,look,tone:theme,motion};
+  const { expression, error, isResult, history, angle, memory } = state;
+  const [historyQuery,setHistoryQuery]=useState(()=>resume.current?.historyQuery||'');
+  const query=historyQuery.trim().toLowerCase();
+  const visibleHistory=history.filter(row=>!query||[row.expression,row.result,row.angle,display(row.expression),display(row.result)].some(value=>value.toLowerCase().includes(query)));
+  const latestCalculation=useRef(null);latestCalculation.current={expression,error,isResult,history,angle,memory,historyQuery,resultExpression:state.resultExpression,continued:state.continued,scientific:scientificMode,look,tone:theme,motion};
   const storage=useRef(calculatorStorageToken());
-  const savedState=useRef({history,angle});
+  const savedState=useRef({history,angle,memory});
   const saveQueue=useRef(Promise.resolve());
   const [historyIssue,setHistoryIssue]=useState('');
   const staleHistory='Another window changed saved history. This window cannot overwrite it; copy unsaved results before reloading.';
@@ -119,7 +123,7 @@ function App() {
     // A remote tab may have saved newer history while this window has not
     // changed its own saved snapshot. Reloading that clean window is safe;
     // only genuinely unsaved local history/angle or unfinished input blocks.
-    if(!storage.current.ok||!actual.ok||savedState.current.history!==latest.history||savedState.current.angle!==latest.angle)
+    if(!storage.current.ok||!actual.ok||savedState.current.history!==latest.history||savedState.current.angle!==latest.angle||savedState.current.memory!==latest.memory)
       throw Error('This window has unsaved history or settings. Download a backup or resolve the history warning before updating.');
     return actual.raw;
   };
@@ -127,12 +131,12 @@ function App() {
     await saveQueue.current;
     const latest=latestCalculation.current,actual=calculatorStorageToken();
     if(document.querySelector('dialog[open]'))return null;
-    if(!actual.ok||!storage.current.ok||savedState.current.history!==latest.history||savedState.current.angle!==latest.angle)return null;
+    if(!actual.ok||!storage.current.ok||savedState.current.history!==latest.history||savedState.current.angle!==latest.angle||savedState.current.memory!==latest.memory)return null;
     if(!allowTransient&&latest.expression&&(!latest.isResult||latest.error))return null;
     return encodeResume(target,{...latest,scroll:window.scrollY});
   };
   function downloadHistoryBackup(){
-    const blob=new Blob([JSON.stringify({version:1,history,angle,expression,isResult},null,2)],{type:'application/json'});
+    const blob=new Blob([JSON.stringify({version:1,history,angle,memory,expression,isResult},null,2)],{type:'application/json'});
     const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='calcxg-history-backup.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
   }
   const suffix = continuedSuffix(state);
@@ -170,15 +174,15 @@ function App() {
   }
 
   useEffect(() => {
-    if(savedState.current.history===history&&savedState.current.angle===angle)return;
+    if(savedState.current.history===history&&savedState.current.angle===angle&&savedState.current.memory===memory)return;
     if(!storage.current.ok){setHistoryIssue('This browser could not save history. Copy results before closing.');return;}
     const apply=saved=>{
-      if(saved.ok){storage.current={ok:true,raw:saved.raw};savedState.current={history,angle};setHistoryIssue('');}
+      if(saved.ok){storage.current={ok:true,raw:saved.raw};savedState.current={history,angle,memory};setHistoryIssue('');}
       else setHistoryIssue(saved.reason==='stale'?staleHistory:'This browser could not save history. Copy results before closing.');
     };
-    const persist=()=>{if(savedState.current.history===history&&savedState.current.angle===angle)return;const saved=saveCalculatorProtected(history,angle,storage.current.raw);if(saved?.then)return saved.then(apply);apply(saved);};
+    const persist=()=>{if(savedState.current.history===history&&savedState.current.angle===angle&&savedState.current.memory===memory)return;const saved=saveCalculatorProtected(history,angle,storage.current.raw,memory);if(saved?.then)return saved.then(apply);apply(saved);};
     if(navigator.locks)saveQueue.current=saveQueue.current.then(persist,persist);else persist();
-  }, [history, angle, staleHistory]);
+  }, [history, angle, memory, staleHistory]);
   useEffect(()=>{
     const handle=e=>{if(e.storageArea===localStorage&&((e.key===calculatorStorageKey&&e.newValue!==storage.current.raw)||(e.key===calcGenerationKey&&!isCalcGenerationWritable())))setHistoryIssue(staleHistory);};
     window.addEventListener('storage',handle);return()=>window.removeEventListener('storage',handle);
@@ -204,7 +208,7 @@ function App() {
     <main className="calculator-shell" data-theme={theme} data-look={look} data-motion={motion} data-scientific={scientificMode?'true':'false'} data-transition={previousScene?'true':'false'}>
       {previousScene&&<ThemeScene key={previousScene.look+'-'+previousScene.tone} look={previousScene.look} tone={previousScene.tone} previous/>}
       <ThemeScene key={look+'-'+theme} look={look} tone={theme} enter={Boolean(previousScene)}/>
-      <section className="calculator" aria-labelledby="calculator-title">
+      <div className="console-chassis">
         <header className="calculator-header">
           <div className="calculator-brand">
             <img className="calculator-mark" src={import.meta.env.BASE_URL + 'calcxg-mark-v3.svg'} width="44" height="44" alt="" />
@@ -228,9 +232,25 @@ function App() {
             </div>
           </nav>
         </header>
+        <section className="calculator" aria-labelledby="calculator-title">
         {historyIssue&&<aside className="calculator-hint" aria-label="History warning"><p role="alert">{historyIssue}</p><button type="button" onClick={downloadHistoryBackup}>Download this tab’s history</button><button type="button" onClick={()=>{if(window.confirm('Reload saved history and discard any unsaved calculation in this tab?'))window.location.reload();}}>Reload saved history</button></aside>}
+        <div className="calculator-controls">
+          <div className="segmented" role="group" aria-label="Keypad mode">
+            <button type="button" aria-pressed={!scientificMode} onClick={() => setScientificMode(false)}>Basic</button>
+            <button type="button" aria-pressed={scientificMode} onClick={() => setScientificMode(true)}>Scientific</button>
+          </div>
+          {scientificMode && (
+            <div className="segmented segmented--angle" role="group" aria-label="Angle unit">
+              <button type="button" aria-label="Degrees" aria-pressed={angle === 'DEG'}
+                onClick={() => dispatch({ type: 'angle', value: 'DEG' })}>DEG</button>
+              <button type="button" aria-label="Radians" aria-pressed={angle === 'RAD'}
+                onClick={() => dispatch({ type: 'angle', value: 'RAD' })}>RAD</button>
+            </div>
+          )}
+        </div>
         <div className="calculator-display">
           <div className="readout-label"><span>Expression</span><span>{scientificMode ? angle : 'BASIC'}</span></div>
+          {isResult&&state.resultExpression&&<div className="actual-equation">{display(state.resultExpression)} =</div>}
           <div className={'calculator-readout'+(canSwipeEdit?' calculator-readout--editing':'')} data-testid="calculator-readout" role="group" aria-label="Calculator display" ref={readout} tabIndex={-1}
             onPointerDown={startReadoutSwipe} onPointerMove={moveReadoutSwipe} onPointerUp={finishReadoutSwipe} onPointerCancel={()=>{swipe.current=null;}}>
 
@@ -253,28 +273,21 @@ function App() {
             </div>
           </aside>
         )}
-        <div className="calc-input-banks"><div className="calc-functions">
-        <div className="calculator-controls">
-          <div className="segmented" role="group" aria-label="Keypad mode">
-            <button type="button" aria-pressed={!scientificMode} onClick={() => setScientificMode(false)}>Basic</button>
-            <button type="button" aria-pressed={scientificMode} onClick={() => setScientificMode(true)}>Scientific</button>
-          </div>
-          {scientificMode && (
-            <div className="segmented segmented--angle" role="group" aria-label="Angle unit">
-              <button type="button" aria-label="Degrees" aria-pressed={angle === 'DEG'}
-                onClick={() => dispatch({ type: 'angle', value: 'DEG' })}>DEG</button>
-              <button type="button" aria-label="Radians" aria-pressed={angle === 'RAD'}
-                onClick={() => dispatch({ type: 'angle', value: 'RAD' })}>RAD</button>
-            </div>
-          )}
+        <div className="memory-bank" role="group" aria-label="Calculator memory">
+          <span className="memory-value" aria-live="polite">MEM <strong>{Number.isFinite(memory)?display(formatAnswer(memory)):'—'}</strong></span>
+          <button className="memory-control" aria-label="Clear memory" disabled={memory===null} onClick={()=>dispatch({type:'memoryClear'})}>MC</button>
+          <button className="memory-control" aria-label="Recall memory" disabled={memory===null} onClick={()=>dispatch({type:'memoryRecall'})}>MR</button>
+          <button className="memory-control" aria-label="Add to memory" disabled={!expression} onClick={()=>dispatch({type:'memoryAdd'})}>M+</button>
+          <button className="memory-control" aria-label="Subtract from memory" disabled={!expression} onClick={()=>dispatch({type:'memorySubtract'})}>M−</button>
         </div>
+        <div className="calc-input-banks">{scientificMode&&<div className="calc-functions">
         {scientificMode && (
           <div className="calculator-science">
             <p>Trig uses {angle === 'DEG' ? 'degrees' : 'radians'}.</p>
             <KeyGrid keys={scientific} label="Scientific keypad" dispatch={dispatch} kind="scientific" />
           </div>
         )}
-        </div>
+        </div>}
         <KeyGrid keys={keypad} label="Calculator keypad" dispatch={dispatch} />
         </div>
         <p className="calculator-help"><kbd>Enter</kbd> solve <kbd>Backspace</kbd> edit <kbd>Esc</kbd> clear</p>
@@ -285,15 +298,16 @@ function App() {
           <button type="button" className="history-clear"
             disabled={!history.length} onClick={() => dispatch({ type: 'clearHistory' })}>Clear history</button>
         </header>
+        <label className="history-search"><span>Search history</span><input type="search" value={historyQuery} maxLength={160} placeholder="Expression or result" onChange={e=>setHistoryQuery(e.target.value)}/></label>
         {history.some(row => row.expression.startsWith('Ans')) && <p><strong>Ans</strong> means the previous answer at its stored precision.</p>}
-        {history.length ? (
+        {history.length && !visibleHistory.length ? <p>No matching calculations.</p> : visibleHistory.length ? (
           <ol>
-            {history.map(({ expression: input, result, angle: unit, precise }, index) => (
+            {visibleHistory.map(({ expression: input, result, angle: unit, precise }, index) => (
               <li key={index}>
                 <button type="button" className="history-item"
                   aria-label={'Recall result ' + display(result) + ' for ' + display(input) + ' in ' + (unit === 'DEG' ? 'degrees' : 'radians')}
                   onClick={() => {
-                    dispatch({ type: 'recall', value: result, precise });
+                    dispatch({ type: 'recall', value: result, precise, source: input });
                     readout.current?.focus();
                   }}>
                   <span>{display(input)} = <small>{unit}</small></span><strong>{display(result)}</strong>
@@ -302,8 +316,9 @@ function App() {
             ))}
           </ol>
         ) : <p>No calculations yet.</p>}
-        <ThemeInstrument look={look}/>
+        <ThemeInstrument key={look+'-'+theme} look={look} tone={theme}/>
       </section>
+      </div>
       <dialog className="look-dialog" ref={lookDialog} aria-labelledby="look-dialog-title" onClose={()=>lookButton.current?.focus({preventScroll:true})}>
         <header className="look-dialog-heading"><div><p className="calculator-eyebrow">13 worlds / one calculator</p><h2 id="look-dialog-title">Visual themes</h2></div><button type="button" className="guide-trigger" onClick={()=>lookDialog.current?.close()}>Close</button></header>
         <p className="look-dialog-note">Every style has its own dark and light mode. Your calculation, history and settings stay here.</p>
@@ -325,6 +340,7 @@ function App() {
           <div><dt>Scientific mode</dt><dd>Switch to <strong>Scientific</strong> for parentheses, powers, roots, logs, absolute value, sine, cosine, tangent, π and e. Close the parenthesis after entering a function’s value.</dd></div>
           <div><dt>Degrees or radians</dt><dd>Choose <strong>DEG</strong> for degrees or <strong>RAD</strong> for radians. In DEG, try <code>sin(30)</code> to get <code>0.5</code>.</dd></div>
           <div><dt>Recall a calculation</dt><dd>Tap a row in <strong>History</strong> to reuse its result. History stays in this browser. <strong>Clear history</strong> removes the saved list; AC does not.</dd></div>
+          <div><dt>Memory</dt><dd>M+ and M− evaluate and add or subtract the current value from memory. MR recalls its exact value into an empty display or after an operator. MC clears memory. Search history by expression or result.</dd></div>
           <div><dt>Appearance and motion</dt><dd>Open <strong>Styles</strong> to choose one of 13 visual worlds. The sun/moon control switches dark or light. Motion Auto follows your device; On keeps animations moving and Still stops them. Your calculation and history stay unchanged.</dd></div>
           <div><dt>Install and use offline</dt><dd>Use your browser’s Install or Add to Home Screen option if offered. Once the first online visit finishes loading, CalcXG can work offline in supported browsers.</dd></div>
         </dl>

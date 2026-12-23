@@ -30,16 +30,16 @@ export function restoreCalculator() {
         ? { expression, result: formatAnswer(precise), angle, precise }
         : { expression, result: formatAnswer(Number(result)), angle };
     }) : [];
-    return { ...initialState, history, angle: validAngle(parsed.angle) ? parsed.angle : initialState.angle };
+    return { ...initialState, history, memory: Number.isFinite(parsed.memory) ? parsed.memory : null, angle: validAngle(parsed.angle) ? parsed.angle : initialState.angle };
   } catch {
     return initialState;
   }
 }
 
-export function saveCalculator(history, angle, expected = undefined) {
+export function saveCalculator(history, angle, expected = undefined, memory = undefined) {
   try {
     if(expected!==undefined&&window.localStorage.getItem(key)!==expected)return {ok:false,reason:'stale'};
-    const raw=JSON.stringify({ version: 1, history, angle });
+    const raw=JSON.stringify({ version: 1, history, angle, ...(Number.isFinite(memory)?{memory}:{}) });
     window.localStorage.setItem(key,raw);
     return {ok:true,raw};
   } catch {

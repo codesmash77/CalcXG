@@ -32,3 +32,14 @@ test('excludes malformed or injected saved history, retains valid legacy Ans syn
  ],'RAD');
  expect(restoreCalculator().history.map(x=>x.expression)).toEqual(['Ans^2','2*-3']);
 });
+
+test('memory migration and stale protection retain exact saved value',()=>{
+  const old=calculatorStorageToken();
+  expect(saveCalculator([entry],'RAD',old.raw,1/3).ok).toBe(true);
+  expect(restoreCalculator().memory).toBe(1/3);
+  expect(saveCalculator([],'DEG',old.raw,19).ok).toBe(false);
+  expect(restoreCalculator().memory).toBe(1/3);
+  const latest=calculatorStorageToken();
+  expect(saveCalculator([entry],'RAD',latest.raw,null).ok).toBe(true);
+  expect(restoreCalculator().memory).toBe(null);
+});

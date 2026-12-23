@@ -1,6 +1,6 @@
 import {askCalc,activeCalculatorBuild,calcWorkerBuild} from './calculatorUpdateWorker';
 import {release,calcGenerationKey,canForceCalculator,reserveCalcGeneration,cancelCalcGeneration} from './calculatorWriteGuard';
-import {formatAnswer,formatLegacyAnswer} from './calculator';
+import {formatAnswer,formatLegacyAnswer,isStoredExpression} from './calculator';
 import {validLook} from './themes';
 export const AUTO_RESUME_KEY='calcxg.auto-resume.v1';
 const validBuild=/^[a-f0-9]{12}$/;
@@ -15,6 +15,7 @@ export function encodeResume(target,value){
  if(value.isResult&&(!value.expression||!Number.isFinite(Number(value.expression))))return null;
  return {version:1,target,created:Date.now(),expression:value.expression,isResult:Boolean(value.isResult),error:typeof value.error==='string'?value.error.slice(0,220):'',continued,scientific:Boolean(value.scientific),
   look:validLook(value.look)?value.look:undefined,tone:value.tone==='light'||value.tone==='dark'?value.tone:undefined,motion:['system','on','still'].includes(value.motion)?value.motion:undefined,
+  historyQuery:typeof value.historyQuery==='string'?value.historyQuery.slice(0,160):undefined,resultExpression:typeof value.resultExpression==='string'&&value.resultExpression.length<=160&&isStoredExpression(value.resultExpression)?value.resultExpression:undefined,
   scroll:Number.isFinite(value.scroll)?Math.max(0,Math.min(value.scroll,1000000)):0};
 }
 export function readResume(target=release){

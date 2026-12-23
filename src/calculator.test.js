@@ -217,3 +217,23 @@ test('percent and signs retain valid negative operands, scientific numbers, and 
  expect(action(type('.5+0.5'),'evaluate').expression).toBe('1');
  expect(type('1..2').expression).toBe('1.2');expect(type('1E+2.').expression).toBe('1e+2');
 });
+
+test('memory stores exact result, survives AC, and recalls precise value', () => {
+  const oneThird=action(type('1/3'),'evaluate');
+  const stored=action(oneThird,'memoryAdd');
+  expect(stored.memory).toBe(1/3);
+  const recalled=action(action(stored,'clear'),'memoryRecall');
+  expect(action(type('*3',recalled),'evaluate').expression).toBe('1');
+  expect(action(recalled,'memoryClear').memory).toBe(null);
+  expect(action(recalled,'clearHistory').memory).toBe(1/3);
+});
+test('memory can add/subtract or recall a signed value after an operator; invalid input cannot overwrite it', () => {
+  const first=action(type('5'),'memoryAdd');
+  const negative=action(type('9',action(first,'clear')),'memorySubtract');
+  // AC clears the expression but preserves memory.
+  expect(negative.memory).toBe(-4);
+  const recalled=action(type('2*',action(negative,'clear')),'memoryRecall');
+  expect(action(recalled,'evaluate').expression).toBe('-8');
+  expect(action(type('1+',action(negative,'clear')),'memoryAdd').memory).toBe(-4);
+  expect(action(type('3',action(negative,'clear')),'memoryRecall').error).toMatch(/operator/);
+});

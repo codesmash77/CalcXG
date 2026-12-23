@@ -18,8 +18,15 @@ export const validLook=id=>themes.some(t=>t.id===id);
 export const themeFor=id=>themes.find(t=>t.id===id)||themes[0];
 const city={dark:'/theme-plates/transit-dark-75a127.webp',light:'/theme-plates/transit-light-f730c1.webp'};
 const plates={transit:city,tactical:city,street:city,
- runeglass:{dark:'/theme-plates/runeglass-dark-80fad637b9.webp',light:'/theme-plates/runeglass-light-28a787d3c5.webp'},
- infinity:{dark:'/theme-plates/infinity-field-dark-22cb9d7d6d.webp',light:'/theme-plates/infinity-field-light-f71f612d7c.webp'},
- iris:{dark:'/theme-plates/crimson-iris-dark-f8e7829c83.webp',light:'/theme-plates/crimson-iris-light-d2758987f6.webp'},
+ amber:{"dark":"/theme-plates/amber-signal-dark-70f283e5f8.webp","light":"/theme-plates/amber-signal-light-419dac75e8.webp"},
+ storm:{"light":"/theme-plates/crimson-storm-light-e8f1aa7400.webp","dark":"/theme-plates/crimson-storm-dark-9e9b65487b.webp"},
+ crystal:{"dark":"/theme-plates/crystal-lab-dark-afc0777d68.webp","light":"/theme-plates/crystal-lab-light-550cc51a32.webp"},
+ eclipse:{"light":"/theme-plates/eclipse-ink-light-8b03171cc2.webp","dark":"/theme-plates/eclipse-ink-dark-77f2cedde3.webp"},
+ scroll:{"dark":"/theme-plates/ember-scroll-dark-c332deaf0d.webp","light":"/theme-plates/ember-scroll-light-6e90953168.webp"},
+ mechanical:{"dark":"/theme-plates/mechanical-core-dark-9d461c1fe5.webp","light":"/theme-plates/mechanical-core-light-f44c37cf0e.webp"},
+ arcade:{"dark":"/theme-plates/neon-arcade-dark-bd7a6dd08a.webp","light":"/theme-plates/neon-arcade-light-9f301ef9d9.webp"},
+ runeglass:{"dark":"/theme-plates/runeglass-dark-80fad637b9.webp","light":"/theme-plates/runeglass-light-28a787d3c5.webp"},
+ infinity:{"dark":"/theme-plates/infinity-field-dark-22cb9d7d6d.webp","light":"/theme-plates/infinity-field-light-f71f612d7c.webp"},
+ iris:{"dark":"/theme-plates/crimson-iris-dark-f8e7829c83.webp","light":"/theme-plates/crimson-iris-light-d2758987f6.webp"},
 };
 export function themePlate(id,tone){return plates[id]?.[tone]||null;}
