@@ -10,11 +10,11 @@ import {ThemeScene} from './ThemeScene';
 import {encodeResume,readResume,consumeResume} from './automaticUpdate';
 
 const keypad = [
-  ['AC', 'Clear all', 'clear'], ['±', 'Change sign', 'sign'], ['%', 'Percent', 'percent'], ['⌫', 'Backspace', 'backspace'],
-  ['7'], ['8'], ['9'], ['÷', 'Divide', 'input', '/'],
-  ['4'], ['5'], ['6'], ['×', 'Multiply', 'input', '*'],
-  ['1'], ['2'], ['3'], ['−', 'Subtract', 'input', '-'],
-  ['0'], ['.', 'Decimal point'], ['=', 'Equals', 'evaluate'], ['+', 'Add'],
+  ['AC', 'Clear all', 'clear'], ['±', 'Change sign', 'sign'], ['%', 'Percent', 'percent'], ['÷', 'Divide', 'input', '/'],
+  ['7'], ['8'], ['9'], ['×', 'Multiply', 'input', '*'],
+  ['4'], ['5'], ['6'], ['−', 'Subtract', 'input', '-'],
+  ['1'], ['2'], ['3'], ['+', 'Add'],
+  ['0'], ['.', 'Decimal point'], ['⌫', 'Backspace', 'backspace'], ['=', 'Equals', 'evaluate'],
 ];
 const scientific = [
   ['(', 'Open parenthesis'], [')', 'Close parenthesis'], ['xʸ', 'Power', 'input', '^'], ['√', 'Square root', 'input', 'sqrt('],
@@ -44,14 +44,14 @@ function keyAction(event) {
   return undefined;
 }
 
-function KeyGrid({ keys, label, dispatch }) {
+function KeyGrid({ keys, label, dispatch, kind = 'basic' }) {
   return (
-    <div className="key-grid" role="group" aria-label={label}>
+    <div className={'key-grid key-grid--'+kind} role="group" aria-label={label}>
       {keys.map(([caption, name = caption, type = 'input', value = caption]) => {
-        const isOperator = !/^[0-9.]$/.test(caption);
+        const role = type === 'evaluate' ? 'equals' : kind === 'scientific' ? 'function' : /^[0-9.]$/.test(caption) ? 'number' : /^[÷×−+]$/.test(caption) ? 'binary' : 'utility';
         return (
           <button type="button" key={caption} aria-label={name}
-            className={type === 'evaluate' ? 'key key--equals' : isOperator ? 'key key--operator' : 'key'}
+            className={'key key--'+role+(['function','binary','utility'].includes(role)?' key--operator':'')}
             onClick={() => dispatch({ type, value })}>{caption}</button>
         );
       })}
@@ -262,7 +262,7 @@ function App() {
         {scientificMode && (
           <div className="calculator-science">
             <p>Trig uses {angle === 'DEG' ? 'degrees' : 'radians'}.</p>
-            <KeyGrid keys={scientific} label="Scientific keypad" dispatch={dispatch} />
+            <KeyGrid keys={scientific} label="Scientific keypad" dispatch={dispatch} kind="scientific" />
           </div>
         )}
         </div>

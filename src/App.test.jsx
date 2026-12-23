@@ -131,3 +131,20 @@ test('all thirteen visual styles and independent tone/motion choices preserve cu
 test('invalid stored appearance preferences safely fall back to the original default',()=>{
  localStorage.setItem('calcxg.look.v1','unknown');localStorage.setItem('calcxg.motion.v1','unknown');render(<App/>);expect(screen.getByRole('main')).toHaveAttribute('data-look','transit');expect(screen.getByRole('main')).toHaveAttribute('data-motion','system');
 });
+
+test('presents a coherent accessible right-hand arithmetic rail without dropping any controls',()=>{
+ render(<App/>);
+ const bank=screen.getByRole('group',{name:'Calculator keypad'});
+ const buttons=within(bank).getAllByRole('button');
+ expect(buttons).toHaveLength(20);
+ expect([3,7,11,15,19].map(i=>buttons[i].getAttribute('aria-label'))).toEqual(['Divide','Multiply','Subtract','Add','Equals']);
+ expect(buttons[18]).toHaveAccessibleName('Backspace');
+ expect(buttons[0]).toHaveClass('key--utility');
+ expect(buttons[4]).toHaveClass('key--number');
+ expect(buttons[3]).toHaveClass('key--binary');
+ ['1','2','Multiply','3','Equals'].forEach(click);
+ expect(readout()).toHaveTextContent(/^36$/);
+ click('Scientific');
+ expect(within(screen.getByRole('group',{name:'Scientific keypad'})).getAllByRole('button')).toHaveLength(12);
+ expect(screen.getByRole('button',{name:'Sine'})).toHaveClass('key--function');
+});
