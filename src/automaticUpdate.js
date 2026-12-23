@@ -25,7 +25,25 @@ export function readResume(target=release){
 export function saveResume(snapshot){try{if(!snapshot)return false;sessionStorage.setItem(AUTO_RESUME_KEY,JSON.stringify(snapshot));return true}catch{return false}}
 export function consumeResume(){try{sessionStorage.removeItem(AUTO_RESUME_KEY)}catch{/* session storage unavailable */}}
 const visibleOnline=()=>document.visibilityState==='visible'&&navigator.onLine;
-async function getPublished(){try{const r=await fetch('/version.json',{cache:'no-store',credentials:'same-origin',redirect:'error'});if(!r.ok)return null;const v=await r.json();return validBuild.test(v?.build??'')?v.build:null}catch{return null}}
+// Bound both the fetch and decoded body. A stalled version request must not
+// hold the cross-tab update lock forever, and an oversized response is not
+// a valid release manifest.
+export async function getPublished(){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
+ let reader;
+ try{
+  const r=await fetch('/version.json',{cache:'no-store',credentials:'same-origin',redirect:'error',signal:controller.signal});
+  if(!r.ok||!r.body||Number(r.headers.get('content-length'))>512)return null;
+  reader=r.body.getReader();const decoder=new TextDecoder('utf-8',{fatal:true});let size=0,text='';
+  for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>512)return null;text+=decoder.decode(value,{stream:true});}
+  text+=decoder.decode();const v=JSON.parse(text);
+  return v&&typeof v.build==='string'&&validBuild.test(v.build)?v.build:null;
+ }catch{return null}finally{clearTimeout(timer);controller.abort();if(reader)void reader.cancel().catch(()=>{});}
+}
+export async function latestVisibleSnapshot(target,callbacks,transient){
+ const latest=await callbacks.prepare(target,{allowTransient:transient});
+ return latest&&visibleOnline()&&(transient||callbacks.eligible())?latest:null;
+}
 async function verifiedActivation(reg){
  if(!reg||reg.waiting||reg.installing||reg.active?.state!=='activated')return null;
  const active=await calcWorkerBuild(reg.active);if(!active)return null;
@@ -45,8 +63,8 @@ async function reloadExact(target,reg,callbacks,transient=false){
  if(!snapshot)return false;
  if(!visibleOnline()||!await exactActive(reg,target))return false;
  // Reacquire snapshot after asynchronous proof in case input/focus changed.
- const latest=await callbacks.prepare(target,{allowTransient:transient});
- if(!latest)return false;
+ const latest=await latestVisibleSnapshot(target,callbacks,transient);
+ if(!latest||!visibleOnline()||(!transient&&!callbacks.eligible()))return false;
  const nonce=Array.from(crypto.getRandomValues(new Uint8Array(8)),x=>x.toString(16).padStart(2,'0')).join('');
  if(!saveResume({...latest,nonce}))return false;
  const url=new URL(location.href);url.searchParams.set('__calc_refresh',nonce);location.replace(url.href);return true;

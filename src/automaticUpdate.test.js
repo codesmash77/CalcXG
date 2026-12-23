@@ -23,3 +23,34 @@ test('preserves currency mode and sanitized local conversion preferences during 
  const corrupted=encodeResume(build,{expression:'',currencyMode:true,currency:{amount:'<script>',base:'invalid',targets:['USD','XXX']}});
  expect(corrupted.currency).toEqual({amount:'1',base:'USD',targets:['AED']});
 });
+
+import {vi} from 'vitest';
+import {getPublished,latestVisibleSnapshot} from './automaticUpdate';
+afterEach(()=>{vi.restoreAllMocks();vi.unstubAllGlobals();vi.useRealTimers()});
+test('bounded manifest accepts only an exact string release and rejects oversized/malformed responses',async()=>{
+ const fetch=vi.fn().mockResolvedValueOnce(new Response('{"build":"abcde1234567"}')).mockResolvedValueOnce(new Response('{"build":["abcde1234567"]}')).mockResolvedValueOnce(new Response(' '.repeat(513)+'{"build":"abcde1234567"}')).mockResolvedValueOnce(new Response('invalid'));
+ vi.stubGlobal('fetch',fetch);
+ expect(await getPublished()).toBe(build);
+ expect(await getPublished()).toBeNull();
+ expect(await getPublished()).toBeNull();
+ expect(await getPublished()).toBeNull();
+ expect(fetch.mock.calls[0][1]).toMatchObject({cache:'no-store',credentials:'same-origin',redirect:'error'});
+});
+test('stalled manifest terminates at eight seconds and later checks can succeed',async()=>{
+ vi.useFakeTimers();
+ const fetch=vi.fn().mockImplementationOnce((url,{signal})=>new Promise((resolve,reject)=>signal.addEventListener('abort',()=>reject(new DOMException('Aborted','AbortError')),{once:true}))).mockResolvedValueOnce(new Response('{"build":"abcde1234567"}'));
+ vi.stubGlobal('fetch',fetch);const request=getPublished();
+ await vi.advanceTimersByTimeAsync(8000);expect(await request).toBeNull();
+ expect(await getPublished()).toBe(build);
+});
+test('visibility changed inside the final async preparation prevents navigation snapshot; safe visible retry succeeds',async()=>{
+ let visible=true,eligible=true;
+ vi.spyOn(document,'visibilityState','get').mockImplementation(()=>visible?'visible':'hidden');
+ vi.spyOn(navigator,'onLine','get').mockReturnValue(true);
+ const snapshot={target:build};
+ const callbacks={eligible:()=>eligible,prepare:async()=>{visible=false;return snapshot}};
+ expect(await latestVisibleSnapshot(build,callbacks,false)).toBeNull();
+ visible=true;callbacks.prepare=async()=>snapshot;expect(await latestVisibleSnapshot(build,callbacks,false)).toBe(snapshot);
+ eligible=false;expect(await latestVisibleSnapshot(build,callbacks,false)).toBeNull();
+ expect(await latestVisibleSnapshot(build,callbacks,true)).toBe(snapshot);
+});
