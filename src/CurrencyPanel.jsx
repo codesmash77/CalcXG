@@ -2,6 +2,7 @@ import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {currencies,currencyByCode} from './currencyCatalog';
 import {FX_TTL,MAX_TARGETS,addTarget,convertAmount,fetchLatestRates,formatConverted,formatRate,parseAmount,readFxCache,removeTarget,retryDeadline,saveFxCache,setAmount,setBase,swapTarget} from './fxRates';
 import './CurrencyPanel.css';
+import {ExternalMark} from './SiteFooter';
 
 const utc=value=>{const d=new Date(value);return Number.isFinite(d.getTime())?new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',dateStyle:'medium',timeStyle:'short'}).format(d)+' UTC':'Unknown observation'};
 const marketNames={open:'Market open',weekend:'Weekend · last observation',interbank_closed:'Market closed · last observation'};
@@ -92,7 +93,7 @@ export default function CurrencyPanel({value,onChange}){
      <div className="fx-target-head"><h4 id={'fx-target-'+code}>{code}<small>{label(code)}</small></h4><div className="fx-target-actions"><button type="button" aria-label={'Swap '+value.base+' and '+code} title={'Swap source and '+code+' (amount unchanged)'} onClick={()=>onChange(s=>swapTarget(s,code))}>⇄</button><button type="button" aria-label={'Remove '+code} disabled={value.targets.length===1} onClick={()=>onChange(s=>removeTarget(s,code))}>×</button></div></div>
      <div className="fx-converted" data-testid={'fx-result-'+code}>{converted!==null?<><strong>{formatConverted(converted,code)}</strong><span>{code}</span></>:<strong>—</strong>}</div>
      {rate?<><p className="fx-quote">1 {value.base} = {formatRate(rate.rate)} {code}</p><p className="fx-quote-note">{sourceNames[rate.source]}{rate.source==='live'?' · '+q.delayMinutes+' min delay':''}{rate.derived?' · Derived via another rate':''}<br/>Observed {utc(rate.observedAt)}{rate.stale?' · Provider marked stale':''}{!online||cached||age>=FX_TTL?' · Saved quote':''}</p>{valid!==null&&converted===null&&<p className="fx-quote-note">Amount too large for a reliable numeric display.</p>}</>:<p className="fx-quote-note">{loading?'Awaiting rate…':'No available rate for this currency.'}</p>}
-     <a className="fx-compare" href={'https://www.google.com/finance/quote/'+value.base+'-'+code} target="_blank" rel="noopener noreferrer">Compare on Google Finance ↗</a>
+     <a className="fx-compare" href={'https://www.google.com/finance/quote/'+value.base+'-'+code} target="_blank" rel="noopener noreferrer">Compare on Google Finance <ExternalMark/></a>
     </article>
    })}
   </div>

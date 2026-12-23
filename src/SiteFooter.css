@@ -1,0 +1,24 @@
+.calc-site-footer{position:relative;z-index:1;width:100%;max-width:76rem;margin:clamp(.55rem,1.6vw,1rem) auto 0;padding:.35rem clamp(.45rem,1.5vw,.95rem);display:flex;align-items:center;justify-content:space-between;gap:.2rem .8rem;flex-wrap:wrap;background:var(--look-panel);border-top:1px solid var(--look-edge);border-radius:var(--panel-radius);color:var(--look-muted);font-size:.82rem}
+.calc-credit,.calc-site-footer nav{display:flex;align-items:center;gap:.35rem;min-width:0;flex-wrap:wrap}
+.calc-credit>span{white-space:nowrap}
+.calc-footer-action{display:inline-flex;align-items:center;justify-content:center;gap:.3rem;min-height:44px;min-width:44px;padding:.18rem .45rem;border:1px solid transparent;border-radius:var(--read-radius,8px);background:transparent;color:var(--look-ink);font:inherit;text-decoration:none;cursor:pointer}
+.calc-footer-action:hover{background:var(--look-key);border-color:var(--look-edge)}
+.calc-site-footer a{color:var(--look-accent)}
+.calc-footer-action:focus-visible,.calc-info-close:focus-visible,.calc-info-body a:focus-visible{outline:2px solid var(--look-accent);outline-offset:2px}
+.external-mark{display:inline-block;width:1em;height:1em;flex:0 0 auto;vertical-align:middle}
+.calc-site-info{width:min(38rem,calc(100% - 1rem));max-height:90dvh;padding:.9rem;overflow:auto;border:1px solid var(--look-edge);background:var(--look-panel);color:var(--look-ink);border-radius:var(--panel-radius);box-shadow:0 20px 60px #0008;scrollbar-color:var(--look-accent) var(--look-read)}
+.calc-site-info::backdrop{background:#080910b8}
+.calc-site-info[open]{display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden}
+.calc-info-header{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap;border-bottom:1px solid var(--look-edge);padding-bottom:.5rem}
+.calc-info-header h2{margin:0;font:700 clamp(1.3rem,3vw,1.85rem)/1.2 var(--look-display)}
+.calc-info-close{min-width:44px;min-height:44px;padding:.4rem .65rem;border:1px solid var(--look-edge);border-radius:var(--read-radius,8px);background:var(--look-key);color:var(--look-ink);font:inherit;cursor:pointer}
+.calc-info-body{min-width:0;overflow:auto;padding:.4rem .15rem .3rem;scrollbar-color:var(--look-accent) var(--look-read)}
+.calc-info-body h3{margin:.8rem 0 .25rem;font-size:1rem;color:var(--look-ink)}
+.calc-info-body p{margin:0;font-size:.88rem;line-height:1.6;color:var(--look-muted);overflow-wrap:anywhere}
+.calc-info-body a{display:inline-flex;align-items:center;gap:.25rem;min-height:44px;color:var(--look-accent);text-decoration:underline}
+@media(max-width:480px){.calc-site-footer{justify-content:center;text-align:center}.calc-site-footer nav{justify-content:center}.calc-site-info{padding:.65rem}}
+/* Leave the existing floating Top control its own space at the page end.
+   Footer actions must stay tappable even at the shortest/narrowest window. */
+.calc-site-footer{margin-bottom:max(62px,env(safe-area-inset-bottom))}
+@media(max-width:1320px){.calc-site-footer nav{padding-inline-end:3.5rem}}
+@media(max-width:500px){.calc-site-footer nav{width:100%;justify-content:center;padding-inline-end:0}}

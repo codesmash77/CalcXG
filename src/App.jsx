@@ -10,6 +10,7 @@ import {themes, validLook, defaultLook, themeFor} from './themes';
 import {ThemeScene} from './ThemeScene';
 import {ThemeInstrument} from './ThemeInstrument';
 import {CommandContent} from './CommandIcon';
+import SiteFooter from './SiteFooter';
 import {encodeResume,readResume,consumeResume} from './automaticUpdate';
 import {readFxState,sanitizeFxState,writeFxState} from './fxRates';
 const CurrencyPanel=React.lazy(()=>import('./CurrencyPanel'));
@@ -306,7 +307,7 @@ function App() {
       </section>
       <section className="calculator-history" id="calculator-history" tabIndex={-1} aria-labelledby="history-title">
         <header>
-          <h2 id="history-title">History</h2>
+          <h2 id="history-title">{currencyMode?'Calculator history':'History'}</h2>
           <button type="button" className="history-clear"
             disabled={!history.length} onClick={() => dispatch({ type: 'clearHistory' })}>Clear history</button>
         </header>
@@ -331,6 +332,7 @@ function App() {
         <ThemeInstrument key={look+'-'+theme} look={look} tone={theme}/>
       </section>
       </div>
+      <SiteFooter/>
       <dialog className="look-dialog" ref={lookDialog} aria-labelledby="look-dialog-title" onClose={()=>lookButton.current?.focus({preventScroll:true})}>
         <header className="look-dialog-heading"><div><p className="calculator-eyebrow">13 worlds / one calculator</p><h2 id="look-dialog-title">Visual themes</h2></div><button type="button" className="guide-trigger" onClick={()=>lookDialog.current?.close()}>Close</button></header>
         <p className="look-dialog-note">Every style has its own dark and light mode. Your calculation, history and settings stay here.</p>

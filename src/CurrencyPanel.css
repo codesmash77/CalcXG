@@ -30,7 +30,7 @@
 .fx-converted span{font:.78rem "Calc Digits",monospace;color:var(--look-muted)}
 .fx-quote{font:650 .8rem "Calc Digits",monospace;color:var(--look-ink);overflow-wrap:anywhere}
 .fx-quote-note{font-size:.75rem;color:var(--look-muted);line-height:1.45;overflow-wrap:anywhere}
-.fx-compare{display:inline-flex;align-items:center;min-height:44px;width:fit-content}
+.fx-compare{display:inline-flex;align-items:center;gap:.25rem;min-height:44px;width:fit-content}
 .fx-control:disabled,.fx-target-actions button:disabled,.fx-option:disabled{opacity:.58;cursor:not-allowed}
 .fx-picker{width:min(34rem,calc(100% - 1rem));max-height:min(90dvh,38rem);padding:.9rem;overflow:auto;border:1px solid var(--look-edge);background:var(--look-panel);color:var(--look-ink);border-radius:var(--panel-radius);box-shadow:0 20px 60px #0008}
 .fx-picker::backdrop{background:#080910b8}
