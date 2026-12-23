@@ -12,7 +12,7 @@ function Transit({kind}){
  return <>
   <g className="scene-motion scene-float" data-scene-motion="projection"><Ring cx={1250} cy={290} r={105} count={20} kind="dash"/><polygon points={polarPath(3,87,1250,290)} fill="none" stroke="var(--scene-accent)" strokeWidth="2"/><path d="M1137 290h226M1250 183v214" stroke="var(--scene-accent)" opacity=".55"/></g>
   {kind==='tactical'&&<g className="scene-motion scene-rotate" data-scene-motion="tactical-radar"><Ring cx={1250} cy={615} r={185} count={36}/><path d="M1250 400v430M1035 615h430" stroke="var(--scene-accent)" strokeWidth="2" opacity=".65"/><path d="M1250 615L1370 462A190 190 0 0 1 1440 615Z" fill="var(--scene-accent)" opacity=".17"/></g>}
-  {kind==='street'&&<g className="scene-motion scene-sign" data-scene-motion="street-sign"><path d="M1120 410l250-20 35 255-250 20z" fill="var(--scene-accent)" stroke="var(--scene-ink)" strokeWidth="5" opacity=".78"/><path d="M1190 466l118 145m0-145-118 145" stroke="var(--scene-ink)" strokeWidth="17"/><path d="M1140 675l262-24" stroke="var(--scene-secondary)" strokeWidth="4"/></g>}
+  {kind==='street'&&<g className="scene-motion scene-sign" data-scene-motion="street-sign"><path d="M1120 410l250-20 35 255-250 20z" fill="var(--scene-accent)" stroke="var(--scene-ink)" strokeWidth="5" opacity=".78"/><g transform="translate(1166 454) skewX(5)" fill="var(--scene-ink)"><path d="M0 0h19l25 48L70 0h19L54 65l38 76H71L44 86 18 141H-3l37-76Z"/><path d="M112 0h68v19h-46v103h26V80h-17V62h39v79h-70Z"/></g><path d="M1140 675l262-24" stroke="var(--scene-secondary)" strokeWidth="4"/></g>}
  </>
 }
 function Mechanical(){
@@ -41,7 +41,19 @@ function Crystal(){
 }
 function Amber(){
  return <>
-  <g opacity=".44">{Array.from({length:12},(_,i)=><g key={i}><rect x={i*145-40} y="60" width="126" height="890" rx="18" fill="var(--scene-panel)" stroke="var(--scene-secondary)" strokeWidth="2"/>{Array.from({length:9},(_,j)=><circle key={j} cx={i*145+5} cy={125+j*92} r="5" fill="var(--scene-accent)"/>)}</g>)}</g>
+  <g opacity=".75">
+   <path d="M-50 0H1650L1400 325H180Z" fill="var(--scene-panel)" stroke="var(--scene-secondary)" strokeWidth="5"/>
+   {Array.from({length:11},(_,i)=><g key={i} opacity=".75"><path d={`M${i*164-90} 0L${800+(i*164-890)*.48} 325V950`} stroke="var(--scene-secondary)" strokeWidth="19" fill="none"/><path d={`M${i*164-90} 0L${800+(i*164-890)*.48} 325`} stroke="var(--scene-accent)" strokeWidth="2"/></g>)}
+   {Array.from({length:5},(_,i)=><path key={i} d={`M${-70+i*35} ${45+i*52}H${1670-i*35}`} stroke="var(--scene-secondary)" strokeWidth="5" opacity=".5"/>)}
+   <path d="M0 970L800 470 1600 970M170 1000L800 470 1430 1000" stroke="var(--scene-secondary)" strokeWidth="6" fill="none"/>
+   {Array.from({length:10},(_,i)=><path key={i} d={`M${800-(i+1)*(i+1)*7} ${470+(i+1)*(i+1)*5}H${800+(i+1)*(i+1)*7}`} stroke="var(--scene-accent)" strokeWidth="3" opacity=".55"/>)}
+  </g>
+  <g className="scene-motion amber-train" data-scene-motion="rail-car">
+   <path d="M-320 365h630l64 60v125h-694Z" fill="var(--scene-panel)" stroke="var(--scene-secondary)" strokeWidth="5"/>
+   {Array.from({length:7},(_,i)=><rect key={i} x={-292+i*84} y="387" width="62" height="68" rx="5" fill="var(--scene-accent)" opacity=".45" stroke="var(--scene-secondary)" strokeWidth="2"/>)}
+   <path d="M-320 480h690" stroke="var(--scene-accent)" strokeWidth="5"/>
+   <circle cx="344" cy="500" r="10" fill="var(--scene-accent)"/><circle cx="344" cy="524" r="7" fill="var(--scene-accent)"/>
+  </g>
   <g className="scene-motion scene-pulse" data-scene-motion="oscilloscope"><path d="M950 420h110l35-60 55 180 54-130 47 50 66-100 54 60h190" fill="none" stroke="var(--scene-accent)" strokeWidth="4"/><path d="M930 520h600M930 360h600" stroke="var(--scene-secondary)" opacity=".6"/></g>
   <g className="scene-motion scene-rotate" data-scene-motion="signal-dial"><Ring cx={1250} cy={685} r={195} count={32}/><path d="M1250 685l124-93" stroke="var(--scene-accent)" strokeWidth="7"/><circle cx={1250} cy={685} r="13" fill="var(--scene-accent)"/></g>
   <g className="scene-motion scene-signal" data-scene-motion="analog-meter"><path d="M-100 920H1700" stroke="var(--scene-accent)" strokeWidth="6" strokeDasharray="30 24"/></g>

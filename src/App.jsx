@@ -7,6 +7,7 @@ import './App.css';
 import './Themes.css';
 import {themes, validLook, defaultLook, themeFor} from './themes';
 import {ThemeScene} from './ThemeScene';
+import {ThemeInstrument} from './ThemeInstrument';
 import {CommandContent} from './CommandIcon';
 import {encodeResume,readResume,consumeResume} from './automaticUpdate';
 
@@ -301,6 +302,7 @@ function App() {
             ))}
           </ol>
         ) : <p>No calculations yet.</p>}
+        <ThemeInstrument look={look}/>
       </section>
       <dialog className="look-dialog" ref={lookDialog} aria-labelledby="look-dialog-title" onClose={()=>lookButton.current?.focus({preventScroll:true})}>
         <header className="look-dialog-heading"><div><p className="calculator-eyebrow">13 worlds / one calculator</p><h2 id="look-dialog-title">Visual themes</h2></div><button type="button" className="guide-trigger" onClick={()=>lookDialog.current?.close()}>Close</button></header>
