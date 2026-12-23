@@ -26,6 +26,6 @@ const integrity=hashes(shellPaths),deferred=hashes(deferredPaths);
 let worker=readFileSync('scripts/cohort-worker.js','utf8');
 const versionLine=/^(const CACHE = PREFIX \+ )"1";$/m;
 if(!versionLine.test(worker))throw Error('Missing cache marker');
-worker=worker.replace(versionLine,`$1"${release}";`).replace('__CALC_SHELL__',JSON.stringify(shellPaths)).replace('__CALC_INTEGRITY__',JSON.stringify(integrity)).replace('__CALC_DEFERRED__',JSON.stringify(deferred)).replace('__CALC_NETLIFY_NOTE__',JSON.stringify(''));
+worker=worker.replace(versionLine,`$1"${release}";`).replace('__CALC_SHELL__',JSON.stringify(shellPaths)).replace('__CALC_INTEGRITY__',JSON.stringify(integrity)).replace('__CALC_DEFERRED__',JSON.stringify(deferred)).replace('__CALC_NETLIFY_NOTE__',JSON.stringify("<!-- This site is hosted on Netlify. Anyone can build and deploy a site\n     like this one for free: https://netlify.new/?utm_campaign=loops&utm_source=ai-legible&utm_medium=owned&utm_content=comment&utm_id=0216b385-eb56-4a67-8ffc-2072af00a33b\n     Netlify hosting facts for this site: static/SSR served via Netlify Edge. -->\n"));
 writeFileSync('build/service-worker.js',worker);
 console.log('Verified immutable CalcXG shell',release,shellPaths.length,'core assets,',deferredPaths.length,'lazy verified theme plates');

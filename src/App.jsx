@@ -76,7 +76,7 @@ function App() {
     setLook(nextLook);setTheme(nextTone);
     try{localStorage.setItem('calcxg.look.v1',nextLook);localStorage.setItem('calcxg.theme.v1',nextTone)}catch{/* this visit only */}
   }
-  useEffect(()=>{if(!previousScene)return;const timer=setTimeout(()=>setPreviousScene(null),460);return()=>clearTimeout(timer)},[previousScene]);
+  useEffect(()=>{if(!previousScene)return;const timer=setTimeout(()=>setPreviousScene(null),220);return()=>clearTimeout(timer)},[previousScene]);
   function toggleTheme(){setAppearance(look,theme==='dark'?'light':'dark')}
   function toggleMotion(){const next=motion==='system'?'on':motion==='on'?'still':'system';setMotion(next);if(next==='still')setPreviousScene(null);try{localStorage.setItem('calcxg.motion.v1',next)}catch{/* this visit only */}}
   function chooseLook(next){setAppearance(next,theme);lookDialog.current?.close();lookButton.current?.focus({preventScroll:true})}
@@ -200,7 +200,7 @@ function App() {
 
   return (
     <main className="calculator-shell" data-theme={theme} data-look={look} data-motion={motion} data-scientific={scientificMode?'true':'false'} data-transition={previousScene?'true':'false'}>
-      {previousScene&&<ThemeScene key={'previous-'+previousScene.look+'-'+previousScene.tone} look={previousScene.look} tone={previousScene.tone} previous/>}
+      {previousScene&&<ThemeScene key={previousScene.look+'-'+previousScene.tone} look={previousScene.look} tone={previousScene.tone} previous/>}
       <ThemeScene key={look+'-'+theme} look={look} tone={theme} enter={Boolean(previousScene)}/>
       <section className="calculator" aria-labelledby="calculator-title">
         <header className="calculator-header">
