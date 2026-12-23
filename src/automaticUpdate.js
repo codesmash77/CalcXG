@@ -3,6 +3,7 @@ import {release,calcGenerationKey,canForceCalculator,reserveCalcGeneration,cance
 import {formatAnswer,formatLegacyAnswer,isStoredExpression} from './calculator';
 import {validLook} from './themes';
 import {sanitizeFxState} from './fxRates';
+import {beginNaturalHandoff,handoffRetryAllowed} from './naturalHandoff';
 export const AUTO_RESUME_KEY='calcxg.auto-resume.v1';
 const validBuild=/^[a-f0-9]{12}$/;
 const expressionGrammar=/^[0-9a-z.+*/^()\s-]*$/;
@@ -96,7 +97,15 @@ export async function tryAutomaticUpdate(callbacks){
   for(let i=0;i<50&&reg.installing;i++)await wait(350);
   if(reg.installing||!reg.waiting||!visibleOnline()||!callbacks.eligible())return false;
   const worker=reg.waiting,reply=await askCalc(worker,{type:'calcxg-update-preflight',activeBuild:release},16000);
-  if(reply?.build!==published||!reply.canInstall||worker!==reg.waiting)return false;
+  if(reply?.build!==published||worker!==reg.waiting)return false;
+  if(reply.reason==='capacity'||(reply.canInstall&&reply.otherWindows===0)){
+   if(!handoffRetryAllowed(published))return false;
+   callbacks.status?.('Verifying a browser-managed update. Saved calculations remain protected.');
+   let result='deferred';try{result=await beginNaturalHandoff(release,published,worker,callbacks,getPublished)}catch{}
+   if(result==='started')return true;
+   if(result!=='unsupported'||!reply.canInstall)return false;
+  }
+  if(!reply.canInstall)return false;
   try{expected=await callbacks.before()}catch{return false}
   if(!visibleOnline()||!callbacks.eligible()||worker!==reg.waiting)return false;
   if(!await reserveCalcGeneration(published,expected))return false;

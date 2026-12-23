@@ -3,6 +3,10 @@ import {readFileSync,readdirSync,writeFileSync,unlinkSync} from 'node:fs';
 import {join} from 'node:path';
 const release=JSON.parse(readFileSync('build/version.json','utf8')).build;
 if(!/^[a-f0-9]{12}$/.test(release))throw Error('Invalid build ID');
+const handoffPaths=['/update-handoff/v1/shell.txt','/update-handoff/v1/bridge.js','/update-handoff/v1/style.css'];
+const handoffIntegrity=Object.fromEntries(handoffPaths.map(path=>[path,'sha256-'+createHash('sha256').update(readFileSync('build'+path)).digest('base64')]));
+const handoffId=createHash('sha256').update(JSON.stringify(handoffIntegrity)).update(readFileSync('scripts/handoff-worker.js')).digest('hex').slice(0,12);
+writeFileSync('build/update-handoff/v1/sw.js',readFileSync('scripts/handoff-worker.js','utf8').replace('__CALC_HANDOFF_ID__',JSON.stringify(handoffId)).replace('__CALC_HANDOFF_FILES__',JSON.stringify(handoffIntegrity)));
 const paths=[];
 function walk(dir){
  for(const entry of readdirSync(dir,{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name,'en'))){
@@ -27,5 +31,6 @@ let worker=readFileSync('scripts/cohort-worker.js','utf8');
 const versionLine=/^(const CACHE = PREFIX \+ )"1";$/m;
 if(!versionLine.test(worker))throw Error('Missing cache marker');
 worker=worker.replace(versionLine,`$1"${release}";`).replace('__CALC_SHELL__',JSON.stringify(shellPaths)).replace('__CALC_INTEGRITY__',JSON.stringify(integrity)).replace('__CALC_DEFERRED__',JSON.stringify(deferred)).replace('__CALC_NETLIFY_NOTE__',JSON.stringify("<!-- This site is hosted on Netlify. Anyone can build and deploy a site\n     like this one for free: https://netlify.new/?utm_campaign=loops&utm_source=ai-legible&utm_medium=owned&utm_content=comment&utm_id=0216b385-eb56-4a67-8ffc-2072af00a33b\n     Netlify hosting facts for this site: static/SSR served via Netlify Edge. -->\n"));
+worker=worker.replace('__CALC_BRIDGE_ID__',JSON.stringify(handoffId));
 writeFileSync('build/service-worker.js',worker);
 console.log('Verified immutable CalcXG shell',release,shellPaths.length,'core assets,',deferredPaths.length,'lazy verified theme plates');

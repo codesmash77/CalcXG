@@ -54,3 +54,8 @@
   for = "/theme-plates/*"
   [headers.values]
     Cache-Control = "public,max-age=31536000,immutable"
+
+[[headers]]
+  for = "/update-handoff/v1/*"
+  [headers.values]
+    Cache-Control = "no-cache"

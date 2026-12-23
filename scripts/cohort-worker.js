@@ -10,6 +10,7 @@ const deferredPath=path=>/^\/theme-plates\/[a-z0-9-]+\.(?:webp|png|svg)$/.test(p
 const deferredDigest=/^sha256-[A-Za-z0-9+/]{43}=$/;
 const deferredInflight=new Map();
 const assets = new Set(SHELL);
+const BRIDGE_ID=__CALC_BRIDGE_ID__,BRIDGE_SCOPE="/update-handoff/v1/",INSTALL_PRIOR="/__calcxg-install-prior-v1__";
 const MAX_RETAINED_COHORTS=12,MAX_CLIENTS_PER_COHORT=1024,MAX_PATHS=2000;
 const appRoute=path=>path==='/'||path==='/index.html';
 const hasEntry=paths=>paths.some(p=>/^\/assets\/index-[\w-]+\.js$/.test(p));
@@ -17,7 +18,7 @@ const VERSION=CACHE.slice(PREFIX.length), META='/__calcxg-transition-v1__';
 const ownWindowPath=new Set(['/','/index.html']);
 const revision=/^[a-f0-9]{12}$/;
 const badShell=()=>new Response('The verified local CalcXG release is incomplete. Copy or finish your current calculation, then reopen online.',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}});
-let transition,transitionQueue=Promise.resolve();
+let transition,transitionLoading=null,transitionQueue=Promise.resolve();
 async function readCohort(name){
  try{
   const cache=await caches.open(name),response=await cache.match(META);
@@ -28,9 +29,20 @@ async function readCohort(name){
   return x;
  }catch{return {phase:'invalid'};}
 }
+async function markInvalid(){
+ const value={phase:'invalid'};transition=value;
+ try{const c=await caches.open(CACHE);await c.put(META,new Response(JSON.stringify(value),{headers:{'Content-Type':'application/json'}}));}catch{/* startup rehash fails closed even if marker persistence fails */}
+ return value;
+}
 async function loadTransition(){
  if(transition!==undefined)return transition;
- return transition=await readCohort(CACHE);
+ if(!transitionLoading)transitionLoading=(async()=>{
+  const x=await readCohort(CACHE);
+  if(x===null&&!await verifyInstalledShell())return markInvalid();
+  if(transition===undefined)transition=x;
+  return transition;
+ })().catch(()=>markInvalid()).finally(()=>{transitionLoading=null});
+ return transitionLoading;
 }
 // Recursively consult older cohorts from immutable caches, never guessing a
 // client's version. Reading the prior marker afresh also covers an old worker
@@ -118,7 +130,7 @@ async function installStatus(source,hint){
  if(!html||!html.includes('name="calcxg-build" content="'+previous.slice(PREFIX.length)+'"'))return {build:VERSION,canInstall:false,reason:'retained',otherWindows:blockers};
  const candidate=await caches.open(CACHE);
  if(!(await Promise.all(SHELL.map(p=>candidate.match(p)))).every(Boolean))return {build:VERSION,canInstall:false,reason:'incomplete',otherWindows:blockers};
- const oldPaths=(await old.keys()).map(r=>new URL(r.url).pathname).filter(p=>p!==META&&p!==DEFERRED_META);
+ const oldPaths=(await old.keys()).map(r=>new URL(r.url).pathname).filter(p=>p!==META&&p!==DEFERRED_META&&p!==INSTALL_PRIOR);
  if(oldPaths.length>MAX_PATHS||new Set(oldPaths).size!==oldPaths.length||!oldPaths.includes('/index.html')||!hasEntry(oldPaths))return {build:VERSION,canInstall:false,reason:'retained',otherWindows:blockers};
  return {build:VERSION,canInstall:true,otherWindows:blockers,previous,oldPaths};
 }
@@ -126,11 +138,13 @@ self.addEventListener('message',event=>{
  const data=event.data,port=event.ports?.[0];
  if(!port||!data||typeof data.type!=='string')return;
  if(data.type==='calcxg-build-info'){port.postMessage({build:VERSION});return;}
+ if(data.type==='calcxg-handoff-active'){event.waitUntil((async()=>{try{const marker=await loadTransition();const intact=await verifyInstalledShell();if(!intact)await markInvalid();port.postMessage({ok:(!marker||marker.phase==='active')&&intact,build:VERSION})}catch{port.postMessage({ok:false,build:VERSION})}})());return;}
+ if(data.type==='calcxg-handoff-preflight'){event.waitUntil((async()=>{try{const source=event.source,url=new URL(source?.url||''),windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});const ok=data.target===VERSION&&source?.type==='window'&&url.origin===self.location.origin&&ownWindowPath.has(url.pathname)&&windows.some(c=>c.id===source.id)&&!await readCohort(CACHE)&&await verifyInstalledShell();port.postMessage({ok,build:VERSION,bridge:BRIDGE_ID,scope:BRIDGE_SCOPE});}catch{port.postMessage({ok:false,build:VERSION});}})());return;}
  if(!['calcxg-update-preflight','calcxg-install-update'].includes(data.type))return;
  event.waitUntil(serial(async()=>{
   const first=await installStatus(event.source,data.activeBuild);
   if(data.type==='calcxg-update-preflight'){port.postMessage({build:first.build,canInstall:first.canInstall,reason:first.reason,otherWindows:first.otherWindows});return;}
-  if(data.confirmed!==true||data.revision!==VERSION||!first.canInstall){port.postMessage({accepted:false,reason:first.reason||'invalid',otherWindows:first.otherWindows});return;}
+  if(data.confirmed!==true||data.revision!==VERSION||!first.canInstall||!await verifyInstalledShell()){port.postMessage({accepted:false,reason:first.reason||'invalid',otherWindows:first.otherWindows});return;}
   // Persist the previous-shell cohort policy before requesting activation.
   await saveTransition({phase:'pending',previous:first.previous,oldPaths:first.oldPaths,newClients:[]});
   const last=await self.clients.matchAll({type:'window',includeUncontrolled:true});
@@ -148,44 +162,64 @@ self.addEventListener('message',event=>{
 const anchor='<meta charset="UTF-8" />\n';
 const netlifyNote=__CALC_NETLIFY_NOTE__;
 async function digest(bytes){const out=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));return 'sha256-'+btoa(String.fromCharCode(...out));}
-async function verifiedPage(){
- const response=await fetch(new Request('/index.html',{cache:'reload',credentials:'omit',redirect:'error'}));
- if(!response.ok||!/^text\/html(?:;|$)/i.test(response.headers.get('Content-Type')??''))throw Error('Page unavailable');
- const bytes=await response.clone().arrayBuffer();if(bytes.byteLength>256*1024)throw Error('HTML too large');
+async function verifiedResponse(path,response){
+ if(!response||!response.ok)return false;
+ const bytes=await response.clone().arrayBuffer();if(bytes.byteLength>(path==='/index.html'?256*1024:32*1024*1024))return false;
  let hash=await digest(bytes);
- if(hash!==INTEGRITY['/index.html']&&netlifyNote){
+ if(path==='/index.html'&&hash!==INTEGRITY[path]&&netlifyNote&&bytes.byteLength<=256*1024){
   const html=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes),marker=anchor+netlifyNote,idx=html.indexOf(marker);
   if(idx>=0&&idx<256&&html.lastIndexOf(marker)===idx){const cut=idx+anchor.length;hash=await digest(new TextEncoder().encode(html.slice(0,cut)+html.slice(cut+netlifyNote.length)));}
  }
- if(hash!==INTEGRITY['/index.html'])throw Error('HTML integrity check failed');
+ return hash===INTEGRITY[path];
+}
+async function verifyInstalledShell(){
+ const c=await caches.open(CACHE);for(let i=0;i<SHELL.length;i+=4)if(!(await Promise.all(SHELL.slice(i,i+4).map(async path=>verifiedResponse(path,await c.match(path))))).every(Boolean))return false;return (await c.match(DEFERRED_META))?.text().then(raw=>raw===JSON.stringify(DEFERRED))??false;
+}
+async function verifiedPage(){
+ const response=await fetch(new Request('/index.html',{cache:'reload',credentials:'omit',redirect:'error'}));
+ if(!response.ok||!/^text\/html(?:;|$)/i.test(response.headers.get('Content-Type')??'')||!await verifiedResponse('/index.html',response))throw Error('HTML integrity check failed');
  return response;
 }
+
+const validRootCache=name=>typeof name==='string'&&name!==CACHE&&name.startsWith(PREFIX)&&revision.test(name.slice(PREFIX.length));
+async function installedPrior(){
+ try{const c=await caches.open(CACHE),r=await c.match(INSTALL_PRIOR);if(!r)return null;const raw=await r.text();if(raw.length>8192)return null;const m=JSON.parse(raw);if(m?.build!==VERSION||!Array.isArray(m.prior)||m.prior.length>64||!m.prior.every(validRootCache)||new Set(m.prior).size!==m.prior.length)return null;return m.prior;}catch{return null}
+}
 self.addEventListener("install", event => event.waitUntil((async()=>{
+ // The registration installs one candidate at a time. Capture earlier shell
+ // keys before opening this candidate; never infer "old" from a later snapshot.
+ const prior=(await caches.keys()).filter(validRootCache).slice(0,64);
  const cache=await caches.open(CACHE);
  try{
   const page=await verifiedPage();
   await cache.addAll(SHELL.filter(p=>p!=='/index.html').map(path=>new Request(path,{cache:'reload',credentials:'omit',redirect:'error',integrity:INTEGRITY[path]})));
   await cache.put('/index.html',page);
-  // Optional art is authenticated by the release, but downloaded only when
-  // selected. Preserve the mapping with its own immutable cohort for future
-  // old windows, including after a repeated Force and worker restart.
   await cache.put(DEFERRED_META,new Response(JSON.stringify(DEFERRED),{headers:{'Content-Type':'application/json'}}));
+  await cache.put(INSTALL_PRIOR,new Response(JSON.stringify({build:VERSION,prior}),{headers:{'Content-Type':'application/json'}}));
  }catch(error){await caches.delete(CACHE);throw error;}
 })()));
 self.addEventListener("activate", event => event.waitUntil((async()=>{
- const previous=(await caches.keys()).filter(key=>key.startsWith(PREFIX)&&key!==CACHE);
+ const previous=(await caches.keys()).filter(validRootCache);
  const x=await loadTransition();
  if(x?.phase==='pending'&&previous.includes(x.previous)&&!await chainStatus(x.previous)){
-  // Never delete an old shell on explicit activation. Any already-open or
-  // racing document defaults to that old shell until a new navigation is
-  // assigned the newly active generation.
+  // Never delete an old shell on explicit activation. Existing/racing docs
+  // remain pinned to exact prior cohorts. A damaged candidate fails closed.
+  if(!await verifyInstalledShell()){await markInvalid();return;}
   await saveTransition({...x,phase:'active'});
  }else if(x){
-  // Corrupt/missing cohort metadata must fail closed, not mix generations.
-  transition={phase:'invalid'};
+  await markInvalid();
  }else{
-  for(const key of previous)await caches.delete(key);
-  if(previous.length===0&&!(await caches.keys()).some(k=>k.startsWith('workbox-precache-')))await self.clients.claim();
+  // Browser-native activation proves old controlled windows are absent.
+  // Rehash before reclamation. A damaged active shell stays fail-closed
+  // on this worker and after restart; never serve its cached bytes.
+  if(!await verifyInstalledShell()){await markInvalid();return;}
+  const earlier=await installedPrior();
+  // A later candidate may already be installing/waiting. Never delete its
+  // cache, even if it appeared in a concurrent keys() snapshot.
+  if(earlier&&!self.registration?.installing&&!self.registration?.waiting){
+   for(const key of earlier){if(self.registration?.installing||self.registration?.waiting)break;if(previous.includes(key))await caches.delete(key);}
+  }
+  if(earlier&&earlier.length===0&&!previous.length&&!(await caches.keys()).some(k=>k.startsWith('workbox-precache-')))await self.clients.claim();
  }
 })()));
 async function deferredManifest(name){
@@ -233,6 +267,7 @@ self.addEventListener("fetch", event => {
  if(!navigate&&!assets.has(path)){
   event.respondWith((async()=>{
    const x=await loadTransition();
+   if(x?.phase==='invalid'||x?.phase==='pending')return badShell();
    if(x?.phase==='active'&&!x.newClients.includes(event.clientId)){
     const oldName=await resolveLegacy(x.previous,event.clientId);
     if(!oldName)return badShell();
