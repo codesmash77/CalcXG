@@ -30,3 +30,6 @@ const plates={transit:city,tactical:city,street:city,
  iris:{"dark":"/theme-plates/crimson-iris-dark-f8e7829c83.webp","light":"/theme-plates/crimson-iris-light-d2758987f6.webp"},
 };
 export function themePlate(id,tone){return plates[id]?.[tone]||null;}
+
+// Small, immutable derivatives of the approved local plates. They are only mounted when Styles is open.
+export const themePreview=(id,tone)=>themePlate(id,tone)?.replace('/theme-plates/','/theme-plates/preview-')||undefined;

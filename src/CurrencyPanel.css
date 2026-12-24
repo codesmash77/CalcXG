@@ -48,3 +48,6 @@
 .fx-provider-line a{display:inline-flex;align-items:center;min-height:44px}
 .calculator-shell[data-mode="currency"][data-look][data-theme] .console-chassis>.calculator-history{align-self:start}
 @media(min-width:1150px){.fx-targets{grid-template-columns:repeat(2,minmax(0,1fr))}.fx-target{align-content:start}.fx-target-head{gap:.35rem}}
+/* Condense spacing, not quote disclosures or hit areas. */
+@media(max-width:820px){.currency-panel{gap:.55rem}.fx-heading h2{font-size:clamp(1.2rem,5vw,1.55rem)}.fx-heading .calculator-eyebrow{font-size:.68rem}.fx-status{font-size:.78rem;padding:.22rem .45rem}.fx-provider-line{gap:.3rem}.fx-field{gap:.22rem}.fx-targets{gap:.5rem}.fx-target{gap:.3rem;padding:.5rem}.fx-target-head{gap:.3rem}.fx-quote-note{font-size:.82rem}.fx-caption,.fx-message{font-size:.86rem;line-height:1.35}.fx-compare{font-size:.86rem}.fx-target-header{padding-top:.15rem}.fx-input-grid{gap:.4rem}}
+@media(min-width:360px) and (max-width:450px){.fx-input-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}.fx-currency-pick{min-height:48px;padding:.35rem .45rem}.fx-currency-pick strong{font-size:1rem}.fx-currency-pick small{font-size:.72rem}}

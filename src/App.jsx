@@ -6,7 +6,7 @@ import { UpdateCenter } from './UpdateCenter';
 import './App.css';
 import './Themes.css';
 import './ApprovedConsole.css';
-import {themes, validLook, defaultLook, themeFor} from './themes';
+import {themes, validLook, defaultLook, themeFor, themePreview} from './themes';
 import {ThemeScene} from './ThemeScene';
 import {ThemeInstrument} from './ThemeInstrument';
 import {CommandContent} from './CommandIcon';
@@ -70,6 +70,7 @@ function App() {
   const [state, dispatch] = useReducer(calculatorReducer,resume.current,snapshot=>{const base=restoreCalculator();return snapshot?{...base,expression:snapshot.expression,isResult:snapshot.isResult,error:snapshot.error,continued:snapshot.continued,resultExpression:snapshot.resultExpression}:base;});
   const [scientificMode, setScientificMode] = useState(()=>Boolean(resume.current?.scientific));
   const [currencyMode,setCurrencyMode]=useState(()=>Boolean(resume.current?.currencyMode));
+  const [fxHistoryExpanded,setFxHistoryExpanded]=useState(false);
   const [fxState,setFxState]=useState(()=>resume.current?.currency?sanitizeFxState(resume.current.currency):readFxState());
   const fxSaved=useRef(true);
   useEffect(()=>{fxSaved.current=writeFxState(fxState)},[fxState]);
@@ -80,6 +81,9 @@ function App() {
   const [motion,setMotion]=useState(()=>{try{const value=localStorage.getItem('calcxg.motion.v1');return resume.current?.motion||(['system','on'].includes(value)?value:'system')}catch{return 'system'}});
   const [previousScene,setPreviousScene]=useState(null);
   const lookDialog=useRef(null),lookButton=useRef(null);
+  const [lookPreviewOpen,setLookPreviewOpen]=useState(false);
+  function openLookDialog(){setLookPreviewOpen(true);lookDialog.current?.showModal()}
+  function closeLookPreview(){setLookPreviewOpen(false);lookButton.current?.focus({preventScroll:true})}
   function setAppearance(nextLook,nextTone){
     if(!validLook(nextLook)||(nextTone!=='dark'&&nextTone!=='light')||(nextLook===look&&nextTone===theme))return;
     const reduce=motion==='still'||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -231,12 +235,12 @@ function App() {
           </div>
           <nav className="command-rail" aria-label="Calculator controls">
             <div className="command-cluster" role="group" aria-label="Appearance">
-              <button type="button" className="guide-trigger command-control visual-theme-trigger" ref={lookButton} aria-haspopup="dialog" aria-label={'Choose visual theme, currently '+themeFor(look).name} title={'Choose visual theme · '+themeFor(look).name} onClick={()=>lookDialog.current?.showModal()}><CommandContent icon="styles" caption="Styles"/></button>
+              <button type="button" className="guide-trigger command-control visual-theme-trigger" ref={lookButton} aria-haspopup="dialog" aria-label={'Choose visual theme, currently '+themeFor(look).name} title={'Choose visual theme · '+themeFor(look).name} onClick={openLookDialog}><CommandContent icon="styles" caption="Styles"/></button>
               <button type="button" className="guide-trigger command-control calculator-theme" onClick={toggleTheme} aria-label={theme==='dark'?'Switch to light theme':'Switch to dark theme'} title={theme==='dark'?'Switch to light theme':'Switch to dark theme'}><CommandContent icon={theme==='dark'?'light':'dark'} caption={theme==='dark'?'Light':'Dark'}/></button>
             </div>
             <div className="command-cluster" role="group" aria-label="Navigation and help">
               <button type="button" ref={helpButton} className="guide-trigger command-control" aria-haspopup="dialog" title="Calculator help" onClick={openGuide}><CommandContent icon="help" caption="Help"/></button>
-              <a className="history-jump command-control" href="#calculator-history" title="Jump to calculation history"><CommandContent icon="history" caption="History"/></a>
+              <a className="history-jump command-control" href="#calculator-history" title="Jump to calculation history" onClick={()=>{if(currencyMode)setFxHistoryExpanded(true)}}><CommandContent icon="history" caption="History"/></a>
             </div>
             <div className="command-cluster" role="group" aria-label="Motion and updates">
               <button type="button" className="guide-trigger command-control command-motion" data-motion-state={motion} onClick={toggleMotion} aria-label={'Background motion: '+(motion==='system'?'System':motion==='on'?'On':'Paused')} title={'Background motion · '+(motion==='system'?'Device setting':motion==='on'?'On':'Paused')}><CommandContent icon="motion" caption="Motion" status/></button>
@@ -308,12 +312,13 @@ function App() {
         <p className="calculator-help"><kbd>Enter</kbd> solve <kbd>Backspace</kbd> edit <kbd>Esc</kbd> clear</p>
         </>}
       </section>
-      <section className="calculator-history" id="calculator-history" tabIndex={-1} aria-labelledby="history-title">
+      <section className="calculator-history" data-fx-collapsed={currencyMode&&!fxHistoryExpanded?'true':'false'} id="calculator-history" tabIndex={-1} aria-labelledby="history-title">
         <header>
           <h2 id="history-title">{currencyMode?'Calculator history':'History'}</h2>
-          <button type="button" className="history-clear"
-            disabled={!history.length} onClick={() => dispatch({ type: 'clearHistory' })}>Clear history</button>
+          {currencyMode?<button type="button" className="history-disclosure" aria-expanded={fxHistoryExpanded} aria-controls="calculator-history-body" onClick={()=>setFxHistoryExpanded(v=>!v)}>{fxHistoryExpanded?'Hide':'Show'} history <span className="history-count">{history.length}</span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 9 6 6 6-6"/></svg></button>:<button type="button" className="history-clear" disabled={!history.length} onClick={() => dispatch({ type: 'clearHistory' })}>Clear history</button>}
         </header>
+        <div className="calculator-history-body" id="calculator-history-body" hidden={currencyMode&&!fxHistoryExpanded}>
+        {currencyMode&&<button type="button" className="history-clear" disabled={!history.length} onClick={() => dispatch({ type: 'clearHistory' })}>Clear history</button>}
         <label className="history-search"><span>Search history</span><input type="search" value={historyQuery} maxLength={160} placeholder="Expression or result" onChange={e=>setHistoryQuery(e.target.value)}/></label>
         {history.some(row => row.expression.startsWith('Ans')) && <p><strong>Ans</strong> means the previous answer at its stored precision.</p>}
         {history.length && !visibleHistory.length ? <p>No matching calculations.</p> : visibleHistory.length ? (
@@ -332,15 +337,16 @@ function App() {
             ))}
           </ol>
         ) : <p>No calculations yet.</p>}
+        </div>
         <ThemeInstrument key={look+'-'+theme} look={look} tone={theme}/>
       </section>
       </div>
       <SiteFooter/>
-      <dialog className="look-dialog" ref={lookDialog} aria-labelledby="look-dialog-title" onClose={()=>lookButton.current?.focus({preventScroll:true})}>
+      <dialog className="look-dialog" ref={lookDialog} aria-labelledby="look-dialog-title" onClose={closeLookPreview}>
         <header className="look-dialog-heading"><div><p className="calculator-eyebrow">13 worlds / one calculator</p><h2 id="look-dialog-title">Visual themes</h2></div><button type="button" className="guide-trigger" onClick={()=>lookDialog.current?.close()}>Close</button></header>
         <p className="look-dialog-note">Every style has its own dark and light mode. Your calculation, history and settings stay here.</p>
         <div className="look-grid" role="group" aria-label="Available visual themes">
-          {themes.map(t=><button key={t.id} type="button" data-look-option={t.id} className="look-option" aria-pressed={look===t.id} onClick={()=>chooseLook(t.id)}><span className="look-swatch" aria-hidden="true"><i/><i/><i/></span><span className="look-option-copy"><span className="look-option-name">{t.letter} · {t.name}</span><small>{t.tag}</small></span><span aria-hidden="true" className="look-selected">{look===t.id?'●':'○'}</span></button>)}
+          {themes.map(t=><button key={t.id} type="button" data-look-option={t.id} className="look-option" aria-pressed={look===t.id} onClick={()=>chooseLook(t.id)}><span className="look-preview" aria-hidden="true">{lookPreviewOpen&&<img src={themePreview(t.id,theme)} loading="lazy" decoding="async" alt="" width="128" height="80"/>}<span className="look-swatch"><i/><i/><i/></span></span><span className="look-option-copy"><span className="look-option-name">{t.letter} · {t.name}</span><small>{t.tag}</small></span><span aria-hidden="true" className="look-selected">{look===t.id?'●':'○'}</span></button>)}
         </div>
       </dialog>
       <dialog className="calculator-guide" ref={helpDialog} aria-labelledby="calcxg-guide-title"

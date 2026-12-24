@@ -166,3 +166,45 @@ test('groups all six command rail actions with accessible names',()=>{
  click('Background motion: System');
  expect(within(rail).getByRole('button',{name:'Background motion: On'})).toBeInTheDocument();
 });
+
+test('Currency mode discloses saved calculator history without clearing its rows or search query', async()=>{
+ const descriptor=Object.getOwnPropertyDescriptor(navigator,'onLine');
+ Object.defineProperty(navigator,'onLine',{configurable:true,value:false});
+ try{
+  render(<App/>); ['9','Multiply','7','Equals'].forEach(click);
+  fireEvent.change(screen.getByRole('searchbox',{name:'Search history'}),{target:{value:'63'}});
+  click('Currency');
+  expect(await screen.findByRole('heading',{name:'Currency converter'})).toBeInTheDocument();
+  const disclosure=screen.getByRole('button',{name:'Show history 1'});
+  expect(disclosure).toHaveAttribute('aria-expanded','false');
+  expect(screen.queryByRole('button',{name:/Recall result 63/})).not.toBeInTheDocument();
+  fireEvent.click(disclosure);
+  expect(screen.getByRole('button',{name:'Hide history 1'})).toHaveAttribute('aria-expanded','true');
+  expect(screen.getByRole('searchbox',{name:'Search history'})).toHaveValue('63');
+  click('Hide history 1');
+  fireEvent.click(screen.getByRole('link',{name:'History'}));
+  expect(screen.getByRole('button',{name:'Hide history 1'})).toHaveAttribute('aria-expanded','true');
+  click('Recall result 63 for 9×7 in radians');
+  expect(readout()).toHaveTextContent('63');
+  expect(screen.getByRole('searchbox',{name:'Search history'})).toHaveValue('63');
+ }finally{if(descriptor)Object.defineProperty(navigator,'onLine',descriptor);else delete navigator.onLine}
+});
+
+test('approved image previews are absent before opening Styles and unloaded when it closes',()=>{
+ const show=HTMLDialogElement.prototype.showModal,close=HTMLDialogElement.prototype.close;
+ HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','')};
+ HTMLDialogElement.prototype.close=function(){this.removeAttribute('open');this.dispatchEvent(new Event('close'))};
+ try{
+  const app=render(<App/>);
+  expect(app.container.querySelectorAll('.look-preview img')).toHaveLength(0);
+  fireEvent.click(screen.getByRole('button',{name:/Choose visual theme, currently/}));
+  const dialogs=screen.getByRole('dialog',{name:'Visual themes'});
+  const imgs=dialogs.querySelectorAll('.look-preview img');
+  expect(imgs).toHaveLength(13);
+  expect([...imgs].every(i=>i.getAttribute('src').startsWith('/theme-plates/preview-')&&i.getAttribute('loading')==='lazy'&&i.getAttribute('alt')==='')).toBe(true);
+  fireEvent.click(within(dialogs).getByRole('button',{name:'Close'}));
+  expect(app.container.querySelectorAll('.look-preview img')).toHaveLength(0);
+  click('Switch to light theme');fireEvent.click(screen.getByRole('button',{name:/Choose visual theme, currently/}));
+  expect([...app.container.querySelectorAll('.look-preview img')].every(i=>i.getAttribute('src').includes('-light-'))).toBe(true);
+ }finally{HTMLDialogElement.prototype.showModal=show;HTMLDialogElement.prototype.close=close}
+});

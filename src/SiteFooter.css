@@ -22,3 +22,6 @@
 .calc-site-footer{margin-bottom:max(62px,env(safe-area-inset-bottom))}
 @media(max-width:1320px){.calc-site-footer nav{padding-inline-end:3.5rem}}
 @media(max-width:500px){.calc-site-footer nav{width:100%;justify-content:center;padding-inline-end:0}}
+/* Stable compact footer with readable utility links, never reduced hit targets. */
+.calc-site-footer{font-size:.9rem;line-height:1.25}
+.calc-site-footer .calc-footer-action{font-weight:600}
