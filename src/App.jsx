@@ -6,10 +6,12 @@ import { UpdateCenter } from './UpdateCenter';
 import './App.css';
 import './Themes.css';
 import './ApprovedConsole.css';
+import './ReadableContrast.css';
 import {themes, validLook, defaultLook, themeFor, themePreview} from './themes';
 import {ThemeScene} from './ThemeScene';
 import {ThemeInstrument} from './ThemeInstrument';
 import {CommandContent} from './CommandIcon';
+import {BrandMark} from './BrandMark';
 import SiteFooter from './SiteFooter';
 import {encodeResume,readResume,consumeResume} from './automaticUpdate';
 import {readFxState,sanitizeFxState,writeFxState} from './fxRates';
@@ -227,7 +229,7 @@ function App() {
       <div className="console-chassis">
         <header className="calculator-header">
           <div className="calculator-brand">
-            <img className="calculator-mark" src={import.meta.env.BASE_URL + 'calcxg-mark-v3.svg'} width="44" height="44" alt="" />
+            <BrandMark/>
             <div>
               <p className="calculator-eyebrow">{themeFor(look).name}</p>
               <h1 id="calculator-title">Calc<span>XG</span></h1>

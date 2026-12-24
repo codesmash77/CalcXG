@@ -208,3 +208,37 @@ test('approved image previews are absent before opening Styles and unloaded when
   expect([...app.container.querySelectorAll('.look-preview img')].every(i=>i.getAttribute('src').includes('-light-'))).toBe(true);
  }finally{HTMLDialogElement.prototype.showModal=show;HTMLDialogElement.prototype.close=close}
 });
+
+test('original vector brand is live, decorative, and default visible; explicit motion pause is scoped to shell',()=>{
+ const {container}=render(<App/>);
+ const mark=container.querySelector('svg.calculator-mark');
+ expect(mark).toHaveAttribute('aria-hidden','true');
+ expect(mark).toHaveAttribute('data-brand-visible','true');
+ expect(mark.querySelector('.calc-sigil-orbit')).toHaveAttribute('fill','#f0ebe1');
+ expect(mark.querySelectorAll('.calc-sigil-pulse path')).toHaveLength(3);
+ const shell=container.querySelector('.calculator-shell');
+ expect(shell).toHaveAttribute('data-motion','system');
+ click('Background motion: System');click('Background motion: On');
+ expect(shell).toHaveAttribute('data-motion','still');
+});
+
+test('compact updates open with manual details collapsed and reopen collapsed, preserving accessible status',()=>{
+ const show=HTMLDialogElement.prototype.showModal,close=HTMLDialogElement.prototype.close;
+ HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','')};
+ HTMLDialogElement.prototype.close=function(){this.removeAttribute('open');this.dispatchEvent(new Event('close'))};
+ try{
+  render(<App/>);
+  click('Updates');
+  const box=screen.getByRole('dialog',{name:'App updates'});
+  expect(within(box).getByRole('status')).toHaveTextContent('Updates are checked automatically');
+  const manual=box.querySelector('details.safe-update-manual');
+  expect(manual).not.toHaveAttribute('open');
+  expect(manual.querySelector('summary')).toHaveTextContent('Manual update controls');
+  manual.open=true;
+  expect(within(box).getByRole('button',{name:'Check for updates'})).toBeInTheDocument();
+  expect(within(box).getByRole('button',{name:'Reload current app'})).toBeInTheDocument();
+  fireEvent.click(within(box).getByRole('button',{name:'Close'}));
+  click('Updates');
+  expect(manual).not.toHaveAttribute('open');
+ }finally{HTMLDialogElement.prototype.showModal=show;HTMLDialogElement.prototype.close=close}
+});

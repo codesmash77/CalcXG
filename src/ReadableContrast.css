@@ -1,0 +1,42 @@
+/* Readable light-mode controls, never a change to the approved scenic plates. */
+.calculator-shell[data-look="transit"][data-theme="light"]{--look-edge:#4e6872;--look-muted:#304d58;--look-accent:#055f68;--look-secondary:#90370e;--look-eq:#9d4213;}
+.calculator-shell[data-look="tactical"][data-theme="light"]{--look-edge:#41616e;--look-muted:#365360;--look-accent:#005d6a;--look-secondary:#aa2931;--look-eq:#b0272a;}
+.calculator-shell[data-look="street"][data-theme="light"]{--look-edge:#1a1f1b;--look-muted:#40453e;--look-accent:#604600;--look-secondary:#a71f26;--look-eq:#b02429;}
+.calculator-shell[data-look="mechanical"][data-theme="light"]{--look-edge:#54636a;--look-muted:#42565e;--look-accent:#a3202c;--look-secondary:#435c66;--look-eq:#b32634;}
+.calculator-shell[data-look="arcade"][data-theme="light"]{--look-edge:#6b5994;--look-muted:#4c3d71;--look-accent:#215c27;--look-secondary:#6134b6;--look-eq:#9b1972;}
+.calculator-shell[data-look="crystal"][data-theme="light"]{--look-edge:#70879c;--look-muted:#465e75;--look-accent:#1a52a1;--look-secondary:#2c5e9b;--look-eq:#2059b7;}
+.calculator-shell[data-look="amber"][data-theme="light"]{--look-edge:#726342;--look-muted:#5a4f39;--look-accent:#794b12;--look-secondary:#774a0d;--look-eq:#8c5515;}
+.calculator-shell[data-look="runeglass"][data-theme="light"]{--look-edge:#6d8274;--look-muted:#445d4d;--look-accent:#216544;--look-secondary:#6d541f;--look-eq:#83621a;}
+.calculator-shell[data-look="infinity"][data-theme="light"]{--look-edge:#677798;--look-muted:#495a77;--look-accent:#2350a5;--look-secondary:#b52e4b;--look-eq:#9e243c;}
+.calculator-shell[data-look="eclipse"][data-theme="light"]{--look-edge:#786468;--look-muted:#59484e;--look-accent:#951b36;--look-secondary:#744351;--look-eq:#9b1d37;}
+.calculator-shell[data-look="scroll"][data-theme="light"]{--look-edge:#70593f;--look-muted:#634d39;--look-accent:#803e0f;--look-secondary:#764c1f;--look-eq:#9f4f18;}
+.calculator-shell[data-look="storm"][data-theme="light"]{--look-edge:#77666e;--look-muted:#5c4750;--look-accent:#952141;--look-secondary:#783449;--look-eq:#9e2244;}
+.calculator-shell[data-look="iris"][data-theme="light"]{--look-edge:#7d655c;--look-muted:#604843;--look-accent:#981d43;--look-secondary:#8e415e;--look-eq:#a51f46;}
+/* Preserve material and accent hues, but do not wash out active labels under
+   the original white highlights. Opaque surfaces isolate text from scenery. */
+.calculator-shell[data-look][data-theme=light]{--keycap-edge:var(--look-edge)}
+.calculator-shell[data-look][data-theme=light] .key--equals{background-image:linear-gradient(170deg,#ffffff08,transparent 50%,#00000020)}
+.calculator-shell[data-look][data-theme=light] :is(.calculator-precision-note,.safe-update-version,.safe-update-note){opacity:1}
+.calculator-shell[data-look][data-theme=light] :is(.safe-update-version,.safe-update-note){color:var(--look-muted)}
+.calculator-shell[data-look][data-theme=light] .calculator-display{isolation:isolate}
+.calculator-shell[data-look][data-theme=light] .calculator-display::after{animation-name:calc-readable-scan;z-index:-1}
+@keyframes calc-readable-scan{0%{transform:translateY(0);opacity:.03}35%,72%{opacity:.12}100%{transform:translateY(145px);opacity:0}}
+.calculator-shell[data-look=amber][data-theme] .calculator-display .calculator-precision-note{color:#ffcc76;opacity:1}
+.calculator-shell[data-look=street][data-theme] .calculator-display .calculator-precision-note{color:#151918;opacity:1}
+.calculator-shell[data-look=street][data-theme] .command-rail{--command-divider:#837956}
+/* Dark controls keep their surface artwork while giving the actual control
+   boundary a readable edge. Focus/selected accents remain distinct. */
+.calculator-shell[data-look][data-theme=dark]{--keycap-edge:color-mix(in srgb,var(--look-edge) 58%,#fff)}
+.calculator-shell[data-look][data-theme] :is(.fx-field input,.fx-currency-pick,.fx-control,.fx-target-actions button,.fx-option,.history-search input,.memory-control,.safe-update-dialog button,.look-option:not([aria-pressed=true])){border-color:var(--keycap-edge)}
+.calculator-shell[data-look][data-theme] .look-option[aria-pressed=true]{border-color:var(--look-accent)}
+
+/* Actual composited glyph/edge audit: tiny case labels needed full ink on
+   these four tinted housings; only observed weak boundaries/results change. */
+.calculator-shell:is([data-look=transit],[data-look=eclipse])[data-theme=light] .calculator-header .calculator-eyebrow,
+.calculator-shell:is([data-look=mechanical],[data-look=arcade])[data-theme=dark] .calculator-header .calculator-eyebrow{color:var(--look-ink)}
+.calculator-shell:is([data-look=mechanical],[data-look=eclipse],[data-look=storm])[data-theme=dark] .history-item strong{color:color-mix(in srgb,var(--look-accent) 78%,#fff)}
+.calculator-shell:is([data-look=transit],[data-look=crystal])[data-theme=dark] :is(.history-item,.history-disclosure,.look-dialog .guide-trigger){border-color:var(--keycap-edge)}
+.calculator-shell[data-look=transit][data-theme=dark] .key--number:not(.key--equals):not(.key--operator){border-color:var(--keycap-edge)}
+.calculator-shell[data-look=iris][data-theme=dark] .calculator-display .calculator-readout{color:#ffd2dc!important;text-shadow:0 0 7px color-mix(in srgb,var(--look-accent) 20%,transparent)}
+.calculator-shell[data-look=iris][data-theme=dark] .calculator-display{isolation:isolate}
+.calculator-shell[data-look=iris][data-theme=dark] .calculator-display::after{animation-name:calc-readable-scan;z-index:-1}

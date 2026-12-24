@@ -15,7 +15,7 @@ function blocked(reason){
  return 'Safe Force update could not be verified. Finish or copy current work, close every CalcXG window, then reopen normally.';
 }
 export function UpdateCenter({beforeReload,autoReady=false,prepareAutoReload,availableHint=false,triggerClass='',triggerContent}) {
- const dialog=useRef(null),trigger=useRef(null),busyRef=useRef(false),candidate=useRef(null),forceTarget=useRef(null),prepared=useRef(false);
+ const dialog=useRef(null),trigger=useRef(null),manual=useRef(null),busyRef=useRef(false),candidate=useRef(null),forceTarget=useRef(null),prepared=useRef(false);
  const [waiting,setWaiting]=useState(false),[forceReady,setForceReady]=useState(false),[phase,setPhase]=useState('idle'),[message,setMessage]=useState(initial),[busy,setBusy]=useState(false);
  const status=(p,text)=>{setPhase(p);setMessage(text)};
  const start=()=>{if(busyRef.current)return false;busyRef.current=true;setBusy(true);return true;};
@@ -61,7 +61,7 @@ export function UpdateCenter({beforeReload,autoReady=false,prepareAutoReload,ava
   return()=>navigator.serviceWorker.removeEventListener('controllerchange',change);
  },[]);
  useEffect(()=>{if(availableHint)setWaiting(true);},[availableHint]);
- const open=()=>{if(!dialog.current?.open)dialog.current?.showModal();};
+ const open=()=>{if(!dialog.current?.open){if(manual.current&&!prepared.current)manual.current.open=false;dialog.current?.showModal();}};
  const check=async()=>{
   if(!start())return;setForceReady(false);candidate.current=null;status('checking','Checking for a new verified version…');
   try{
@@ -128,8 +128,11 @@ export function UpdateCenter({beforeReload,autoReady=false,prepareAutoReload,ava
   <button type="button" className={triggerClass} ref={trigger} onClick={open} aria-haspopup="dialog" aria-label={waiting?'Updates available':'Updates'} title={waiting?'An update is ready':'Check app updates'} data-update-pending={waiting || undefined}>{triggerContent?triggerContent({waiting}):waiting?'Updates available':'Updates'}</button>
   <dialog className="safe-update-dialog" ref={dialog} aria-label="App updates" onCancel={e=>{if(locked)e.preventDefault();}} onClose={()=>trigger.current?.focus({preventScroll:true})}>
    <header><h2>App updates</h2>{!locked&&<button type="button" onClick={close}>Close</button>}</header>
-   <p className="safe-update-version">Build {release}</p><p className="safe-update-status" role="status" aria-live="polite">{message}</p>
-   <div className="safe-update-actions">
+   <p className="safe-update-status" role="status" aria-live="polite">{message===initial?'Updates are checked automatically. Unfinished calculations and saved history are protected.':message}</p>
+   <details className="safe-update-manual" ref={manual}>
+    <summary>Manual update controls</summary>
+    <p className="safe-update-version">Build {release}</p>
+    <div className="safe-update-actions">
     {!prepared.current&&<button type="button" onClick={check} disabled={busy}>Check for updates</button>}
     {!prepared.current&&waiting&&<button type="button" onClick={install} disabled={busy}>Install update</button>}
     {!prepared.current&&forceReady&&<button type="button" onClick={force} disabled={busy}>Force update</button>}
@@ -138,6 +141,7 @@ export function UpdateCenter({beforeReload,autoReady=false,prepareAutoReload,ava
     {(phase==='reload'||phase==='external'||(!prepared.current&&!waiting&&!busy))&&<button type="button" onClick={reload} disabled={busy}>{phase==='reload'||phase==='external'?'Reload':'Reload current app'}</button>}
    </div>
    <p className="safe-update-note">Keep all saved browser data. Clean visible windows update automatically; compatible Force updates preserve older windows and block stale history writes. Closing all windows is needed only for legacy caches or the verified generation limit.</p>
+   </details>
   </dialog>
  </>;
 }

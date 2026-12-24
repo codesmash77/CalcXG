@@ -12,3 +12,21 @@
 .safe-update-dialog button{background:#33213c;border-color:#a16cca;color:#f3e6f8}
 .safe-update-version{font-family:var(--calc-digits);opacity:.75}
 .calc-update-strip{display:flex;justify-content:flex-end;margin-top:.35rem}
+/* One compact on-demand status sheet. Manual actions stay discoverable but
+   collapsed until chosen; the existing guarded updater remains unchanged. */
+.safe-update-dialog{width:min(22rem,calc(100% - 1rem));max-height:calc(100dvh - 1rem);padding:.75rem;overscroll-behavior:contain}
+.safe-update-dialog header{gap:.5rem}
+.safe-update-dialog h2{font-size:1.05rem}
+.safe-update-dialog header button{padding:.35rem .65rem;min-width:44px}
+.safe-update-dialog .safe-update-status{margin:.5rem 0 .65rem;font-size:.82rem;line-height:1.42;overflow-wrap:anywhere}
+.safe-update-manual{border-top:1px solid var(--look-edge,currentColor);padding-top:.2rem}
+.safe-update-manual summary{display:flex;align-items:center;justify-content:space-between;min-height:44px;gap:.5rem;cursor:pointer;font:650 .83rem var(--calc-type);list-style:none}
+.safe-update-manual summary::-webkit-details-marker{display:none}
+.safe-update-manual summary::after{content:"+";font:600 1rem/1 var(--calc-digits)}
+.safe-update-manual[open] summary::after{content:"−"}
+.safe-update-manual summary:focus-visible{outline:2px solid currentColor;outline-offset:1px}
+.safe-update-dialog .safe-update-version{font-size:.73rem;margin:.3rem 0 .55rem;overflow-wrap:anywhere}
+.safe-update-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem}
+.safe-update-actions button{min-width:44px;overflow-wrap:anywhere;padding:.4rem .55rem;line-height:1.25}
+.safe-update-dialog .safe-update-note{margin:.55rem 0 0;line-height:1.45}
+@media(max-width:280px){.safe-update-actions{grid-template-columns:1fr}}
