@@ -1,6 +1,6 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {currencies,currencyByCode} from './currencyCatalog';
-import {FX_TTL,MAX_TARGETS,addTarget,convertAmount,fetchLatestRates,formatConverted,formatRate,parseAmount,readFxCache,removeTarget,retryDeadline,saveFxCache,setAmount,setBase,swapTarget} from './fxRates';
+import {FX_TTL,MAX_TARGETS,addTarget,convertAmount,fetchLatestRates,formatConvertedAmount,observationStale,observationExpired,formatRate,parseAmount,readFxCache,removeTarget,retryDeadline,saveFxCache,setAmount,setBase,swapTarget} from './fxRates';
 import './CurrencyPanel.css';
 import {ExternalMark} from './SiteFooter';
 
@@ -88,16 +88,16 @@ export default function CurrencyPanel({value,onChange}){
   <div className="fx-target-header"><h3>Convert to</h3><button type="button" className="fx-control" disabled={value.targets.length>=MAX_TARGETS} aria-haspopup="dialog" onClick={e=>openPicker('target',e)}>+ Add currency</button></div>
   <div className="fx-targets">
    {value.targets.map(code=>{
-    const rate=q?.rates[code],converted=rate?convertAmount(value.amount,rate.rate):null;
+    const rate=q?.rates[code],expired=rate&&observationExpired(rate,currentTime),stale=rate&&observationStale(rate,q,currentTime),converted=rate&&!expired?convertAmount(value.amount,rate.rate):null;
     return <article className="fx-target" key={code} aria-labelledby={'fx-target-'+code}>
      <div className="fx-target-head"><h4 id={'fx-target-'+code}>{code}<small>{label(code)}</small></h4><div className="fx-target-actions"><button type="button" aria-label={'Swap '+value.base+' and '+code} title={'Swap source and '+code+' (amount unchanged)'} onClick={()=>onChange(s=>swapTarget(s,code))}>⇄</button><button type="button" aria-label={'Remove '+code} disabled={value.targets.length===1} onClick={()=>onChange(s=>removeTarget(s,code))}>×</button></div></div>
-     <div className="fx-converted" data-testid={'fx-result-'+code}>{converted!==null?<><strong>{formatConverted(converted,code)}</strong><span>{code}</span></>:<strong>—</strong>}</div>
-     {rate?<><p className="fx-quote">1 {value.base} = {formatRate(rate.rate)} {code}</p><p className="fx-quote-note">{sourceNames[rate.source]}{rate.source==='live'?' · '+q.delayMinutes+' min delay':''}{rate.derived?' · Derived via another rate':''}<br/>Observed {utc(rate.observedAt)}{rate.stale?' · Provider marked stale':''}{!online||cached||age>=FX_TTL?' · Saved quote':''}</p>{valid!==null&&converted===null&&<p className="fx-quote-note">Amount too large for a reliable numeric display.</p>}</>:<p className="fx-quote-note">{loading?'Awaiting rate…':'No available rate for this currency.'}</p>}
+     <div className="fx-converted" data-testid={'fx-result-'+code}>{converted!==null?<><strong>{formatConvertedAmount(value.amount,rate.rate,code)}</strong><span>{code}</span></>:<strong>—</strong>}</div>
+     {rate?<><p className="fx-quote">1 {value.base} = {formatRate(rate.rate)} {code}</p><p className="fx-quote-note">{sourceNames[rate.source]}{rate.source==='live'?' · '+q.delayMinutes+' min delay':''}{rate.derived?' · Derived via another rate':''}<br/>Observed {utc(rate.observedAt)}{rate.providerStale?' · Provider marked stale':''}{stale&&!rate.providerStale?' · Observation is stale':''}{expired?' · Observation expired; refresh required':''}{!online||cached||age>=FX_TTL?' · Saved quote':''}</p>{!expired&&valid!==null&&converted===null&&<p className="fx-quote-note">Amount too large for a reliable numeric display.</p>}</>:<p className="fx-quote-note">{loading?'Awaiting rate…':'No available rate for this currency.'}</p>}
      <a className="fx-compare" href={'https://www.google.com/finance/quote/'+value.base+'-'+code} target="_blank" rel="noopener noreferrer">Compare on Google Finance <ExternalMark/></a>
     </article>
    })}
   </div>
-  <p className="fx-caption">Conversion is computed on this device. Only the selected source currency is requested from the rate provider; your amount and target list are not sent. Exchange fees and bank spreads are not included.</p>
+  <p className="fx-caption">Indicative conversion is computed on this device from the received decimal rate, rounded to currency precision. Observation age is checked separately from retrieval time; expired rates are not converted. Only the selected source currency is requested. Exchange fees and spreads are not included.</p>
   <dialog className="fx-picker" ref={picker} aria-labelledby="fx-picker-heading" onClose={()=>trigger.current?.focus({preventScroll:true})}>
    <header className="fx-heading"><div><p className="calculator-eyebrow">{currencies.length} supported currencies</p><h2 id="fx-picker-heading">{pickerMode==='source'?'Choose source currency':'Add target currency'}</h2></div><button type="button" className="fx-control" onClick={()=>picker.current?.close()}>Close</button></header>
    <label className="fx-field"><span>Search currencies</span><input type="search" ref={searchInput} value={query} maxLength={80} placeholder="e.g. AED, dirham, yen" onChange={e=>setQuery(e.target.value)}/></label>

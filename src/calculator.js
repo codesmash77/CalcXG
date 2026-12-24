@@ -1,4 +1,5 @@
 import { create, format, parseDependencies } from 'mathjs/number';
+import {exactLiteral,exactToNumber,exactBinary,exactNegate,exactAbs,exactSqrt,exactDisplay,exactSerialize,exactDeserialize,exactEquals,exactIntegerExpression,exactLimitError} from './exactNumber.js';
 
 const { parse } = create(parseDependencies);
 const maximumLength = 160;
@@ -25,36 +26,49 @@ function real(value) {
   return value;
 }
 
-function execute(node, trig, budget) {
-  if (--budget.left < 0 || !node) throw new Error(syntaxError);
-  if (node.isConstantNode && typeof node.value === 'number' && Number.isFinite(node.value)) {
-    return node.value;
+const exactValue=ratio=>({ratio,number:exactToNumber(ratio)});
+const approximateValue=number=>({number:real(number),ratio:null});
+function binaryValue(op,a,b,sameExpression=false){
+  if(op==='pow'&&a.number<0&&(!b.ratio||b.ratio.d!==1n))throw Error('A negative base requires a proven integer exponent in this calculator.');
+  if(a.ratio&&b.ratio){const ratio=exactBinary(op,a.ratio,b.ratio);if(ratio)return exactValue(ratio);}
+  const x=a.number,y=b.number;
+  if(op==='pow'&&Number.isInteger(y)&&!Number.isSafeInteger(y))throw Error(precisionError);
+  const result=real(binary.get(op)(x,y));
+  if(result===0&&x!==0&&y!==0&&['multiply','divide','pow'].includes(op))throw Error(underflowError);
+  // Never silently lose a small addend or report a false zero after an
+  // approximate intermediate. Exact rational-only paths never need this guard.
+  if((op==='add'||op==='subtract')&&((x!==0&&y!==0&&(result===x||result===(op==='add'?y:-y)))||(result===0&&x!==0&&y!==0&&!sameExpression)))throw Error('That calculation contains cancellation or a value too small to preserve reliably. Use smaller values.');
+  return approximateValue(result);
+}
+function execute(node,trig,budget){
+ if(--budget.left<0||!node)throw Error(syntaxError);
+ if(node.isConstantNode&&typeof node.value==='number'&&Number.isFinite(node.value)){
+  const literal=budget.literals[budget.at++];if(typeof literal!=='string'||Number(literal)!==node.value)throw Error('Numeric literal provenance could not be verified.');
+  return exactValue(exactLiteral(literal));
+ }
+ if(node.isParenthesisNode)return execute(node.content,trig,budget);
+ if(node.isSymbolNode&&node.name==='ans'&&budget.answer)return budget.answer;
+ if(node.isSymbolNode&&constants.has(node.name))return approximateValue(constants.get(node.name));
+ if(node.isOperatorNode){
+  if(node.args.length===1&&['unaryPlus','unaryMinus'].includes(node.fn)){const x=execute(node.args[0],trig,budget);return node.fn==='unaryMinus'?(x.ratio?exactValue(exactNegate(x.ratio)):approximateValue(-x.number)):x;}
+  if(node.args.length===2&&binary.has(node.fn)){const start=budget.at,a=execute(node.args[0],trig,budget),mid=budget.at,b=execute(node.args[1],trig,budget),end=budget.at;const same=mid-start===end-mid&&budget.literals.slice(start,mid).every((x,i)=>x===budget.literals[mid+i])&&node.args[0].toString()===node.args[1].toString();return binaryValue(node.fn,a,b,same);}
+ }
+ if(node.isFunctionNode&&node.fn.isSymbolNode&&node.args.length===1&&scalarFunctions.has(node.fn.name)){
+  const name=node.fn.name,x=execute(node.args[0],trig,budget);
+  if(x.ratio&&name==='abs')return exactValue(exactAbs(x.ratio));
+  if(x.ratio&&name==='sqrt'){const r=exactSqrt(x.ratio);if(r)return exactValue(r);}
+  let value=x.number;
+  if(x.ratio&&(name==='log'||name==='log10')&&value===1){const delta=exactBinary('subtract',x.ratio,exactLiteral('1'));if(delta.n!==0n){const result=Math.log1p(exactToNumber(delta))/(name==='log10'?Math.LN10:1);if(result===0)throw Error(underflowError);return approximateValue(result);}}
+  if(['sin','cos','tan'].includes(name)){
+   if(budget.angle==='DEG'&&x.ratio){const d=x.ratio.d,n=x.ratio.n%(360n*d);const reduced={n,d};value=exactToNumber(reduced);if(value%90===0&&n%(90n*d)!==0n)throw Error('Angle lies too close to a quadrant to calculate reliably.');}
+   else if(Math.abs(value)>1e15)throw Error('Angle is too large to reduce reliably. Use a smaller angle.');
+   else if(budget.angle!=='DEG'&&x.ratio&&value!==0&&Number.isSafeInteger(value/(Math.PI/2)))throw Error('Angle lies too close to a quadrant to calculate reliably. Use symbolic pi or a less rounded angle.');
   }
-  if (node.isParenthesisNode) return execute(node.content, trig, budget);
-  if (node.isSymbolNode && node.name === 'ans' && Number.isFinite(budget.answer)) return budget.answer;
-  if (node.isSymbolNode && constants.has(node.name)) return constants.get(node.name);
-  if (node.isOperatorNode) {
-    if (node.args.length === 1 && (node.fn === 'unaryPlus' || node.fn === 'unaryMinus')) {
-      const x = execute(node.args[0], trig, budget);
-      return node.fn === 'unaryMinus' ? -x : x;
-    }
-    if (node.args.length === 2 && binary.has(node.fn)) {
-      const a = execute(node.args[0], trig, budget), b = execute(node.args[1], trig, budget);
-      if (node.fn === 'pow' && Number.isInteger(b) && !Number.isSafeInteger(b)) throw new Error(precisionError);
-      const result = real(binary.get(node.fn)(a, b));
-      if (result === 0 && a !== 0 && b !== 0 && ['multiply', 'divide', 'pow'].includes(node.fn)) {
-        throw new Error(underflowError);
-      }
-      return result;
-    }
-  }
-  if (node.isFunctionNode && node.fn.isSymbolNode && node.args.length === 1 && scalarFunctions.has(node.fn.name)) {
-    const op = Object.hasOwn(trig, node.fn.name) ? trig[node.fn.name] : scalarFunctions.get(node.fn.name);
-    const result = real(op(execute(node.args[0], trig, budget)));
-    if (node.fn.name === 'exp' && result === 0) throw new Error(underflowError);
-    return result;
-  }
-  throw new Error(syntaxError);
+  const fn=Object.hasOwn(trig,name)?trig[name]:scalarFunctions.get(name);const result=real(fn(value));
+  if(name==='exp'&&result===0)throw Error(underflowError);
+  return approximateValue(result);
+ }
+ throw Error(syntaxError);
 }
 
 
@@ -119,34 +133,41 @@ export function isStoredExpression(expression){
     return allowed(tree);
   }catch{return false;}
 }
-function evaluateNumber(expression, angle, answer) {
-  if (typeof expression !== 'string' || !expression || expression.length > maximumLength) {
-    throw new Error('Enter a calculation of up to 160 characters.');
-  }
-  if (!grammar.test(expression)) throw new Error(syntaxError);
-  for (const [literal] of expression.matchAll(numericToken)) {
-    const value = real(Number(literal));
-    if (value === 0 && /[1-9]/.test(literal.split(/e/i)[0])) throw new Error(underflowError);
-    if (/^\d+(?:\.0*)?(?:e[+-]?0+)?$/i.test(literal) && !Number.isSafeInteger(value)) throw new Error(precisionError);
-  }
-  const tree=expressionTree(expression);
-  // Walk only the permitted numeric AST; no Math.js compiler or evaluate scope.
-  const value = execute(tree, trigScope(angle), { left: maximumNodes, answer });
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
-    throw new Error('That calculation has no finite real result.');
-  }
-  return Object.is(value, -0) ? 0 : value;
+function evaluateNumber(expression,angle,answer){
+ if(typeof expression!=='string'||!expression||expression.length>maximumLength)throw Error('Enter a calculation of up to 160 characters.');
+ if(!grammar.test(expression))throw Error(syntaxError);
+ const literals=[...expression.matchAll(numericToken)].map(x=>x[0]);
+ for(const literal of literals){const value=real(Number(literal));if(value===0&&/[1-9]/.test(literal.split(/e/i)[0]))throw Error(underflowError);if(/^\d+(?:\.0*)?(?:e[+-]?0+)?$/i.test(literal)&&!Number.isSafeInteger(value))throw Error(precisionError);}
+ const tree=expressionTree(expression),budget={left:maximumNodes,answer,literals,at:0,angle};
+ const value=execute(tree,trigScope(angle),budget);if(budget.at!==literals.length)throw Error('Numeric literal provenance could not be verified.');return value;
 }
 
-// Keep ordinary magnitudes readable without changing the evaluation precision.
-// Safe integers under the scientific-notation boundary need no rounding.
-export const formatLegacyAnswer = value => format(value, { precision: 14 });
-export const formatAnswer = value => Number.isSafeInteger(value) && Math.abs(value) < 1e15
-  ? String(value)
-  : format(value, { precision: 14, lowerExp: -9, upperExp: 15 });
-export function calculate(expression, angle = 'RAD') {
-  return formatAnswer(evaluateNumber(expression, angle));
+// Preserve the original number formatter for backwards-compatible legacy rows.
+export const formatLegacyAnswer=value=>format(value,{precision:14});
+export const formatAnswer=value=>Number.isSafeInteger(value)&&Math.abs(value)<1e15?String(value):format(value,{precision:14,lowerExp:-9,upperExp:15});
+function viewOf(value){
+ const exact=value.ratio?exactDisplay(value.ratio):null,display=exact??formatAnswer(value.number);
+ const precise=Object.is(value.number,-0)?0:value.number;
+ const out={display,precise};
+ // Only retain a rational payload when the visible decimal is not itself
+ // exactly that value. The display alone is sufficient for terminating results.
+ if(value.ratio){let displayed;try{displayed=exactLiteral(display)}catch{}if(!exactEquals(displayed,value.ratio)){out.exact=exactSerialize(value.ratio);out.approximate=true;}}
+ else out.approximate=true;
+ return out;
 }
+// Validate stored/displayed answers against bounded canonical rational metadata;
+// legacy values with no rational provenance remain approximate, not invented.
+export function answerValue(display,precise,exact,approximate=false){
+ if(typeof display!=='string'||display.length>32||!Number.isFinite(Number(display)))throw Error('Stored calculation is invalid.');
+ if(exact!==undefined){const ratio=exactDeserialize(exact);if(!ratio)throw Error('Stored exact precision is invalid.');const value=exactValue(ratio),view=viewOf(value);if(view.display!==display||Number.isFinite(precise)&&precise!==view.precise)throw Error('Stored exact precision does not match the display.');return value;}
+ if(approximate||Number.isFinite(precise)&&Number(display)!==precise)return approximateValue(Number.isFinite(precise)?precise:Number(display));
+ return exactValue(exactLiteral(display));
+}
+export function validatedAnswer(display,precise,exact,approximate=false){
+ try{if(exact!==undefined)return viewOf(answerValue(display,precise,exact,approximate));if(Number.isFinite(precise)&&Number(display)!==precise&&![formatAnswer(precise),formatLegacyAnswer(precise)].includes(display))return null;const v=answerValue(display,precise,undefined,approximate);return viewOf(v);}catch{return null;}
+}
+export function memoryDisplay(number,exact){if(!Number.isFinite(number))return '—';try{const r=exactDeserialize(exact);return r&&exactToNumber(r)===number?viewOf(exactValue(r)).display:formatAnswer(number)}catch{return formatAnswer(number)}}
+export function calculate(expression,angle='RAD'){return viewOf(evaluateNumber(expression,angle)).display;}
 
 export const historyLimit = 12;
 export const initialState = { expression: '', error: '', isResult: false, angle: 'RAD', history: [], memory: null };
@@ -241,46 +262,54 @@ function toggleSign(expression) {
   return prefix + '-' + operand;
 }
 
+function resultState(state,value,source){
+ const answer=viewOf(value),row={expression:source,result:answer.display,angle:state.angle};
+ if(Number(answer.display)!==answer.precise||answer.exact)row.precise=answer.precise;
+ if(answer.exact)row.exact=answer.exact;
+ if(answer.approximate&&!answer.exact)row.approximate=true;
+ return {...state,expression:answer.display,error:'',isResult:true,continued:answer,history:[row,...state.history].slice(0,historyLimit),resultExpression:source};
+}
+function currentAnswer(state){const a=state.continued;return answerValue(state.expression,a?.precise,a?.exact,a?.approximate);}
+function memoryAnswer(state){
+ if(!Number.isFinite(state.memory))return exactValue(exactLiteral('0'));
+ if(state.memoryExact){const ratio=exactDeserialize(state.memoryExact);if(!ratio||exactToNumber(ratio)!==state.memory)throw Error('Stored memory precision is invalid.');return exactValue(ratio);}
+ return state.memoryApproximate?approximateValue(state.memory):exactValue(exactLiteral(String(state.memory)));
+}
 export function calculatorReducer(state, action) {
   const { expression, history } = state;
   const edit = (next, continued = undefined) => next.length <= maximumLength
     ? { ...state, expression: next, error: '', isResult: false, continued, resultExpression: undefined }
     : { ...state, error: 'Maximum length is 160 characters.' };
-  if (action.type === 'clear') return { ...initialState, angle: state.angle, history, memory: state.memory };
+  if (action.type === 'clear') return { ...initialState, angle: state.angle, history, memory:state.memory,memoryExact:state.memoryExact,memoryApproximate:state.memoryApproximate };
   if (action.type === 'angle' && (action.value === 'DEG' || action.value === 'RAD')) {
     return { ...state, angle: action.value };
   }
   if (action.type === 'clearHistory') return { ...state, history: [] };
-  if (action.type === 'memoryClear') return { ...state, memory: null };
+  if (action.type === 'memoryClear') return { ...state, memory:null,memoryExact:undefined,memoryApproximate:undefined };
   if (action.type === 'memoryAdd' || action.type === 'memorySubtract') {
-    if (!expression) return { ...state, error: 'Enter a value before storing memory.' };
-    try {
-      if (state.error) throw Error('Correct the expression before storing memory.');
-      const suffix = continuedSuffix(state);
-      const value = state.isResult ? (state.continued?.precise ?? Number(expression))
-        : evaluateNumber(suffix ? 'ans' + suffix : expression, state.angle, suffix ? state.continued.precise : undefined);
-      const current = state.memory ?? 0;
-      const next = current + (action.type === 'memoryAdd' ? value : -value);
-      if (!Number.isFinite(next) || (Number.isSafeInteger(current) && Number.isSafeInteger(value) && !Number.isSafeInteger(next)))
-        throw Error('Memory result exceeds supported numeric precision.');
-      return { ...state, memory: next, error: '' };
-    } catch (error) { return { ...state, error: error.message }; }
+    if(!expression)return {...state,error:'Enter a value before storing memory.'};
+    try{if(state.error)throw Error('Correct the expression before storing memory.');const suffix=continuedSuffix(state),answer=state.continued;
+      const value=state.isResult?currentAnswer(state):evaluateNumber(suffix?'ans'+suffix:expression,state.angle,suffix?answerValue(answer.display,answer.precise,answer.exact,answer.approximate):undefined);
+      const next=binaryValue(action.type==='memoryAdd'?'add':'subtract',memoryAnswer(state),value);
+      const metadata=next.ratio?exactSerialize(next.ratio):undefined;
+      return {...state,memory:next.number,memoryExact:metadata,memoryApproximate:!next.ratio||undefined,error:''};
+    }catch(e){return {...state,error:e.message};}
   }
-  if (action.type === 'memoryRecall') {
-    if (!Number.isFinite(state.memory)) return { ...state, error: 'Memory is empty.' };
-    const precise = state.memory;
-    if (!expression || state.isResult) {
-      const result = formatAnswer(precise);
-      return { ...edit(result, {display: result, precise}), isResult: true };
-    }
-    if (!unaryPosition(expression) || incompleteExponent.test(expression))
-      return { ...state, error: 'Add an operator before recalling memory.' };
-    const number = Number.isInteger(precise) && !Number.isSafeInteger(precise) ? precise.toExponential() : String(precise);
-    return edit(expression + '(' + number + ')', state.continued);
+  if(action.type==='memoryRecall'){
+    if(!Number.isFinite(state.memory))return {...state,error:'Memory is empty.'};
+    try{const value=memoryAnswer(state),answer=viewOf(value);
+      if(!expression||state.isResult)return {...edit(answer.display,answer),isResult:true};
+      if(!unaryPosition(expression)||incompleteExponent.test(expression))throw Error('Add an operator before recalling memory.');
+      if(!value.ratio)throw Error('Recall an approximate memory into an empty display first to retain its precision.');
+      const n=exactIntegerExpression(value.ratio.n),d=exactIntegerExpression(value.ratio.d),text=value.ratio.d===1n?n:n+'/'+d;
+      if(expression.length+text.length+2>maximumLength)throw Error('Recall this exact memory into an empty display first.');
+      return edit(expression+'('+text+')',state.continued);
+    }catch(e){return {...state,error:e.message};}
   }
-  if (action.type === 'recall') {
-    const precise = action.precise ?? Number(action.value);
-    return { ...edit(action.value, { display: action.value, precise }), isResult: true, resultExpression: action.source };
+  if(action.type==='recall'){
+    const answer=validatedAnswer(action.value,action.precise,action.exact,action.approximate);
+    if(!answer)return {...state,error:'Stored answer could not be verified. Enter its value manually.'};
+    return {...edit(answer.display,answer),isResult:true,resultExpression:action.source};
   }
   if (action.type === 'backspace') {
     const next = expression.slice(0, -1);
@@ -288,12 +317,14 @@ export function calculatorReducer(state, action) {
       ? state.continued : undefined);
   }
   if (action.type === 'sign') {
+    if(state.isResult){try{const v=currentAnswer(state);return resultState(state,v.ratio?exactValue(exactNegate(v.ratio)):approximateValue(-v.number),'Ans*-1');}catch(e){return {...state,error:e.message};}}
     if(incompleteExponent.test(expression)||hasPartialSymbol(expression))return {...state,error:'Complete the exponent or function before changing its sign.'};
     const next = toggleSign(expression);
     return edit(next, state.continued && next.startsWith(state.continued.display + expression[state.continued.display.length])
       ? state.continued : undefined);
   }
   if (action.type === 'percent') {
+    if(state.isResult){try{return resultState(state,binaryValue('divide',currentAnswer(state),exactValue(exactLiteral('100'))),'Ans/100');}catch(e){return {...state,error:e.message};}}
     if(!completeAtom(expression))return {...state,error:'Enter a number before using percent.'};
     const [prefix, operand] = splitOperand(expression);
     return operand
@@ -305,12 +336,8 @@ export function calculatorReducer(state, action) {
     try {
       const answer = state.continued;
       const suffix = continuedSuffix(state);
-      const precise = evaluateNumber(suffix ? 'ans' + suffix : expression, state.angle, suffix ? answer.precise : undefined);
-      const result = formatAnswer(precise);
-      const row = { expression: suffix ? 'Ans' + suffix : expression, result, angle: state.angle };
-      if (Number(result) !== precise) row.precise = precise;
-      return { ...state, expression: result, error: '', isResult: true, continued: { display: result, precise },
-        history: [row, ...history].slice(0, historyLimit), resultExpression: row.expression };
+      const value=evaluateNumber(suffix?'ans'+suffix:expression,state.angle,suffix?answerValue(answer.display,answer.precise,answer.exact,answer.approximate):undefined);
+      return resultState(state,value,suffix?'Ans'+suffix:expression);
     } catch (error) {
       return { ...state, error: error.message };
     }

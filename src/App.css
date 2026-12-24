@@ -364,3 +364,5 @@ body,button{font-family:var(--calc-type)}
 .calc-scroll-top small{font-size:10px;font-weight:700;letter-spacing:.08em}
 .calculator-shell[data-theme=light] .calc-scroll-top{background:#f6fffff5;color:#075966;border-color:#087a88;box-shadow:0 4px 15px #153b4960}
 @media(max-width:600px){.calculator-shell{padding-bottom:68px}.calc-scroll-top{right:max(6px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));width:44px;height:44px}}
+
+.calculator-precision-note{margin:.2rem 0;color:inherit;opacity:.8;font-size:.72rem;line-height:1.3;text-align:right}

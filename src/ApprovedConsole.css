@@ -166,3 +166,9 @@
    Keep numeric history in full-width rows so normal values never split. */
 .calculator-shell:is([data-look="arcade"],[data-look="scroll"])[data-theme] .calculator-history ol{grid-template-columns:minmax(0,1fr);display:grid}
 .calculator-shell:is([data-look="arcade"],[data-look="scroll"])[data-theme] .history-item strong{flex:0 1 auto;min-width:0;max-width:55%;overflow-wrap:anywhere}
+
+/* Device reduced motion remains visibly gentle, not spatial. Legacy persistent
+ * still choices migrate to Auto; explicit Pause remains visit-only. */
+@keyframes calc-gentle-breathe{0%,100%{opacity:.76}50%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.calculator-shell[data-motion="system"] :is(.theme-vector-scene .scene-motion,.theme-instrument .scene-motion){animation:calc-gentle-breathe 5s ease-in-out infinite!important}.calculator-shell[data-motion="system"] .scene-transport{animation:calc-gentle-breathe 6s ease-in-out infinite!important}}
+.calculator-shell[data-motion-visible="false"] .scene-motion,.calculator-shell[data-motion-visible="false"] .calculator-display::after{animation-play-state:paused!important}

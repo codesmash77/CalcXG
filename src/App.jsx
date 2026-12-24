@@ -1,6 +1,6 @@
 import { saveCalculatorProtected, calcGenerationKey, isCalcGenerationWritable } from './calculatorWriteGuard';
 import React, { useEffect, useReducer, useRef, useState } from 'react';
-import { calculatorReducer, continuedSuffix, formatAnswer } from './calculator';
+import { calculatorReducer, continuedSuffix, memoryDisplay } from './calculator';
 import { restoreCalculator, calculatorStorageToken, calculatorStorageKey } from './calculatorStorage';
 import { UpdateCenter } from './UpdateCenter';
 import './App.css';
@@ -77,7 +77,7 @@ function App() {
   useEffect(()=>{if(!resume.current)return;consumeResume();const top=resume.current.scroll;let frame=requestAnimationFrame(()=>{frame=requestAnimationFrame(()=>window.scrollTo({top:Math.min(top,Math.max(0,document.documentElement.scrollHeight-innerHeight)),behavior:'auto'}))});return()=>cancelAnimationFrame(frame)},[]);
   const [theme,setTheme]=useState(()=>{try{return resume.current?.tone||(localStorage.getItem('calcxg.theme.v1')==='light'?'light':'dark')}catch{return 'dark'}});
   const [look,setLook]=useState(()=>{try{const value=localStorage.getItem('calcxg.look.v1');return resume.current?.look||(validLook(value)?value:defaultLook)}catch{return defaultLook}});
-  const [motion,setMotion]=useState(()=>{try{const value=localStorage.getItem('calcxg.motion.v1');return resume.current?.motion||(['system','on','still'].includes(value)?value:'system')}catch{return 'system'}});
+  const [motion,setMotion]=useState(()=>{try{const value=localStorage.getItem('calcxg.motion.v1');return resume.current?.motion||(['system','on'].includes(value)?value:'system')}catch{return 'system'}});
   const [previousScene,setPreviousScene]=useState(null);
   const lookDialog=useRef(null),lookButton=useRef(null);
   function setAppearance(nextLook,nextTone){
@@ -89,8 +89,10 @@ function App() {
   }
   useEffect(()=>{if(!previousScene)return;const timer=setTimeout(()=>setPreviousScene(null),220);return()=>clearTimeout(timer)},[previousScene]);
   function toggleTheme(){setAppearance(look,theme==='dark'?'light':'dark')}
-  function toggleMotion(){const next=motion==='system'?'on':motion==='on'?'still':'system';setMotion(next);if(next==='still')setPreviousScene(null);try{localStorage.setItem('calcxg.motion.v1',next)}catch{/* this visit only */}}
+  function toggleMotion(){const next=motion==='system'?'on':motion==='on'?'still':'system';setMotion(next);if(next==='still')setPreviousScene(null);try{if(next!=='still')localStorage.setItem('calcxg.motion.v1',next)}catch{/* this visit only */}}
   function chooseLook(next){setAppearance(next,theme);lookDialog.current?.close();lookButton.current?.focus({preventScroll:true})}
+  const [motionVisible,setMotionVisible]=useState(()=>!document.hidden);
+  useEffect(()=>{const sync=()=>setMotionVisible(!document.hidden);document.addEventListener('visibilitychange',sync);return()=>document.removeEventListener('visibilitychange',sync)},[]);
   const [showTop,setShowTop]=useState(false);
   useEffect(()=>{let frame=0;const measure=()=>{frame=0;setShowTop(window.scrollY>180)};const onScroll=()=>{if(!frame)frame=requestAnimationFrame(measure)};window.addEventListener('scroll',onScroll,{passive:true});measure();return()=>{window.removeEventListener('scroll',onScroll);if(frame)cancelAnimationFrame(frame)}},[]);
   function goTop(){const reduce=motion==='still'||(motion==='system'&&window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);window.scrollTo({top:0,behavior:reduce?'auto':'smooth'})}
@@ -113,13 +115,13 @@ function App() {
     dialog.showModal();
     dismissHint();
   }
-  const { expression, error, isResult, history, angle, memory } = state;
+  const { expression, error, isResult, history, angle, memory, memoryExact, memoryApproximate } = state;
   const [historyQuery,setHistoryQuery]=useState(()=>resume.current?.historyQuery||'');
   const query=historyQuery.trim().toLowerCase();
   const visibleHistory=history.filter(row=>!query||[row.expression,row.result,row.angle,display(row.expression),display(row.result)].some(value=>value.toLowerCase().includes(query)));
-  const latestCalculation=useRef(null);latestCalculation.current={expression,error,isResult,history,angle,memory,historyQuery,resultExpression:state.resultExpression,continued:state.continued,scientific:scientificMode,currencyMode,currency:fxState,look,tone:theme,motion};
+  const latestCalculation=useRef(null);latestCalculation.current={expression,error,isResult,history,angle,memory,memoryExact,memoryApproximate,historyQuery,resultExpression:state.resultExpression,continued:state.continued,scientific:scientificMode,currencyMode,currency:fxState,look,tone:theme,motion};
   const storage=useRef(calculatorStorageToken());
-  const savedState=useRef({history,angle,memory});
+  const savedState=useRef({history,angle,memory,memoryExact,memoryApproximate});
   const saveQueue=useRef(Promise.resolve());
   const [historyIssue,setHistoryIssue]=useState('');
   const staleHistory='Another window changed saved history. This window cannot overwrite it; copy unsaved results before reloading.';
@@ -132,7 +134,7 @@ function App() {
     // A remote tab may have saved newer history while this window has not
     // changed its own saved snapshot. Reloading that clean window is safe;
     // only genuinely unsaved local history/angle or unfinished input blocks.
-    if(!storage.current.ok||!actual.ok||savedState.current.history!==latest.history||savedState.current.angle!==latest.angle||savedState.current.memory!==latest.memory)
+    if(!storage.current.ok||!actual.ok||savedState.current.history!==latest.history||savedState.current.angle!==latest.angle||savedState.current.memory!==latest.memory||savedState.current.memoryExact!==latest.memoryExact||savedState.current.memoryApproximate!==latest.memoryApproximate)
       throw Error('This window has unsaved history or settings. Download a backup or resolve the history warning before updating.');
     return actual.raw;
   };
@@ -141,12 +143,12 @@ function App() {
     const latest=latestCalculation.current,actual=calculatorStorageToken();
     if(document.querySelector('dialog[open]'))return null;
     if(latest.currencyMode&&!fxSaved.current)return null;
-    if(!actual.ok||!storage.current.ok||savedState.current.history!==latest.history||savedState.current.angle!==latest.angle||savedState.current.memory!==latest.memory)return null;
+    if(!actual.ok||!storage.current.ok||savedState.current.history!==latest.history||savedState.current.angle!==latest.angle||savedState.current.memory!==latest.memory||savedState.current.memoryExact!==latest.memoryExact||savedState.current.memoryApproximate!==latest.memoryApproximate)return null;
     if(!allowTransient&&latest.expression&&(!latest.isResult||latest.error))return null;
     return encodeResume(target,{...latest,scroll:window.scrollY});
   };
   function downloadHistoryBackup(){
-    const blob=new Blob([JSON.stringify({version:1,history,angle,memory,expression,isResult},null,2)],{type:'application/json'});
+    const blob=new Blob([JSON.stringify({version:1,exactSchema:1,history,angle,memory,memoryExact,memoryApproximate,expression,isResult,continued:state.continued},null,2)],{type:'application/json'});
     const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='calcxg-history-backup.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
   }
   const suffix = continuedSuffix(state);
@@ -177,22 +179,22 @@ function App() {
   async function copyResult() {
     try {
       await navigator.clipboard.writeText(expression);
-      setCopyStatus({ expression, message: 'Result copied.' });
+      setCopyStatus({expression,message:state.continued?.approximate?'Displayed approximation copied.':'Result copied.'});
     } catch {
       setCopyStatus({ expression, message: 'Could not copy. Select the result to copy it manually.' });
     }
   }
 
   useEffect(() => {
-    if(savedState.current.history===history&&savedState.current.angle===angle&&savedState.current.memory===memory)return;
+    if(savedState.current.history===history&&savedState.current.angle===angle&&savedState.current.memory===memory&&savedState.current.memoryExact===memoryExact&&savedState.current.memoryApproximate===memoryApproximate)return;
     if(!storage.current.ok){setHistoryIssue('This browser could not save history. Copy results before closing.');return;}
     const apply=saved=>{
-      if(saved.ok){storage.current={ok:true,raw:saved.raw};savedState.current={history,angle,memory};setHistoryIssue('');}
+      if(saved.ok){storage.current={ok:true,raw:saved.raw};savedState.current={history,angle,memory,memoryExact,memoryApproximate};setHistoryIssue('');}
       else setHistoryIssue(saved.reason==='stale'?staleHistory:'This browser could not save history. Copy results before closing.');
     };
-    const persist=()=>{if(savedState.current.history===history&&savedState.current.angle===angle&&savedState.current.memory===memory)return;const saved=saveCalculatorProtected(history,angle,storage.current.raw,memory);if(saved?.then)return saved.then(apply);apply(saved);};
+    const persist=()=>{if(savedState.current.history===history&&savedState.current.angle===angle&&savedState.current.memory===memory&&savedState.current.memoryExact===memoryExact&&savedState.current.memoryApproximate===memoryApproximate)return;const saved=saveCalculatorProtected(history,angle,storage.current.raw,memory,memoryExact,memoryApproximate);if(saved?.then)return saved.then(apply);apply(saved);};
     if(navigator.locks)saveQueue.current=saveQueue.current.then(persist,persist);else persist();
-  }, [history, angle, memory, staleHistory]);
+  }, [history, angle, memory, memoryExact,memoryApproximate,staleHistory]);
   useEffect(()=>{
     const handle=e=>{if(e.storageArea===localStorage&&((e.key===calculatorStorageKey&&e.newValue!==storage.current.raw)||(e.key===calcGenerationKey&&!isCalcGenerationWritable())))setHistoryIssue(staleHistory);};
     window.addEventListener('storage',handle);return()=>window.removeEventListener('storage',handle);
@@ -215,7 +217,7 @@ function App() {
   }, [currencyMode]);
 
   return (
-    <main className="calculator-shell" data-theme={theme} data-look={look} data-motion={motion} data-scientific={!currencyMode&&scientificMode?'true':'false'} data-mode={currencyMode?'currency':scientificMode?'scientific':'basic'} data-transition={previousScene?'true':'false'}>
+    <main className="calculator-shell" data-theme={theme} data-look={look} data-motion={motion} data-motion-visible={motionVisible} data-scientific={!currencyMode&&scientificMode?'true':'false'} data-mode={currencyMode?'currency':scientificMode?'scientific':'basic'} data-transition={previousScene?'true':'false'}>
       {previousScene&&<ThemeScene key={previousScene.look+'-'+previousScene.tone} look={previousScene.look} tone={previousScene.tone} previous/>}
       <ThemeScene key={look+'-'+theme} look={look} tone={theme} enter={Boolean(previousScene)}/>
       <div className="console-chassis">
@@ -237,7 +239,7 @@ function App() {
               <a className="history-jump command-control" href="#calculator-history" title="Jump to calculation history"><CommandContent icon="history" caption="History"/></a>
             </div>
             <div className="command-cluster" role="group" aria-label="Motion and updates">
-              <button type="button" className="guide-trigger command-control command-motion" data-motion-state={motion} onClick={toggleMotion} aria-label={'Background motion: '+(motion==='system'?'System':motion==='on'?'On':'Still')} title={'Background motion · '+(motion==='system'?'Device setting':motion==='on'?'On':'Still')}><CommandContent icon="motion" caption="Motion" status/></button>
+              <button type="button" className="guide-trigger command-control command-motion" data-motion-state={motion} onClick={toggleMotion} aria-label={'Background motion: '+(motion==='system'?'System':motion==='on'?'On':'Paused')} title={'Background motion · '+(motion==='system'?'Device setting':motion==='on'?'On':'Paused')}><CommandContent icon="motion" caption="Motion" status/></button>
               <UpdateCenter triggerClass="guide-trigger command-control command-update" triggerContent={({waiting})=><CommandContent icon="updates" caption="Updates" status={waiting}/>} beforeReload={beforeUpdate} autoReady={!expression||isResult&&!error} prepareAutoReload={prepareAutoReload}/>
             </div>
           </nav>
@@ -272,6 +274,7 @@ function App() {
           <p className="calculator-error" role="status" aria-live="polite">
             {error || (isResult && copyStatus?.expression === expression ? copyStatus.message : null) || (isResult ? <span className="sr-only">Result: {display(expression)}</span> : null)}
           </p>
+          {isResult&&!error&&state.continued?.approximate&&<p className="calculator-precision-note">{state.continued.exact?'Rounded display · exact fraction retained':'Approximate result'}</p>}
           {isResult && !error && (
             <button type="button" className="guide-trigger result-copy" onClick={copyResult}>Copy result</button>
           )}
@@ -286,7 +289,7 @@ function App() {
           </aside>
         )}
         <div className="memory-bank" role="group" aria-label="Calculator memory">
-          <span className="memory-value" aria-live="polite">MEM <strong>{Number.isFinite(memory)?display(formatAnswer(memory)):'—'}</strong></span>
+          <span className="memory-value" aria-live="polite">MEM <strong>{Number.isFinite(memory)?display(memoryDisplay(memory,memoryExact)):'—'}</strong></span>
           <button className="memory-control" aria-label="Clear memory" disabled={memory===null} onClick={()=>dispatch({type:'memoryClear'})}>MC</button>
           <button className="memory-control" aria-label="Recall memory" disabled={memory===null} onClick={()=>dispatch({type:'memoryRecall'})}>MR</button>
           <button className="memory-control" aria-label="Add to memory" disabled={!expression} onClick={()=>dispatch({type:'memoryAdd'})}>M+</button>
@@ -315,15 +318,15 @@ function App() {
         {history.some(row => row.expression.startsWith('Ans')) && <p><strong>Ans</strong> means the previous answer at its stored precision.</p>}
         {history.length && !visibleHistory.length ? <p>No matching calculations.</p> : visibleHistory.length ? (
           <ol>
-            {visibleHistory.map(({ expression: input, result, angle: unit, precise }, index) => (
+            {visibleHistory.map(({ expression: input, result, angle: unit, precise, exact, approximate }, index) => (
               <li key={index}>
                 <button type="button" className="history-item"
                   aria-label={'Recall result ' + display(result) + ' for ' + display(input) + ' in ' + (unit === 'DEG' ? 'degrees' : 'radians')}
                   onClick={() => {
-                    dispatch({ type: 'recall', value: result, precise, source: input });
+                    dispatch({ type: 'recall', value: result, precise,exact,approximate, source: input });
                     if(currencyMode){setCurrencyMode(false);requestAnimationFrame(()=>readout.current?.focus());}else readout.current?.focus();
                   }}>
-                  <span>{display(input)} = <small>{unit}</small></span><strong>{display(result)}</strong>
+                  <span>{display(input)} = <small>{unit}{exact||approximate?' · Approx.':''}</small></span><strong>{display(result)}</strong>
                 </button>
               </li>
             ))}
@@ -354,9 +357,9 @@ function App() {
           <div><dt>Scientific mode</dt><dd>Switch to <strong>Scientific</strong> for parentheses, powers, roots, logs, absolute value, sine, cosine, tangent, π and e. Close the parenthesis after entering a function’s value.</dd></div>
           <div><dt>Degrees or radians</dt><dd>Choose <strong>DEG</strong> for degrees or <strong>RAD</strong> for radians. In DEG, try <code>sin(30)</code> to get <code>0.5</code>.</dd></div>
           <div><dt>Recall a calculation</dt><dd>Tap a row in <strong>History</strong> to reuse its result. History stays in this browser. <strong>Clear history</strong> removes the saved list; AC does not.</dd></div>
-          <div><dt>Memory</dt><dd>M+ and M− evaluate and add or subtract the current value from memory. MR recalls its exact value into an empty display or after an operator. MC clears memory. Search history by expression or result.</dd></div>
+          <div><dt>Memory</dt><dd>M+ and M− evaluate and add or subtract the current value from memory. MR retains exact rational values; approximate memory uses the stored numeric precision. Recall into an empty display if an expression cannot safely hold the value. MC clears memory. Search history by expression or result.</dd></div>
           <div><dt>Currency converter</dt><dd>Choose Currency, enter an amount, select a source and add one or more targets. Swap any pair or remove a target. Conversion is local; the indicative provider quotes are delayed and their observation time appears for every currency. Saved quotes are labeled offline.</dd></div>
-          <div><dt>Appearance and motion</dt><dd>Open <strong>Styles</strong> to choose one of 13 visual worlds. The sun/moon control switches dark or light. Motion Auto follows your device; On keeps animations moving and Still stops them. Your calculation and history stay unchanged.</dd></div>
+          <div><dt>Appearance and motion</dt><dd>Open <strong>Styles</strong> to choose one of 13 visual worlds. The sun/moon control switches dark or light. Motion Auto uses full motion or gentle non-spatial pulses according to your device. On opts into full motion; Paused stops movement for this visit. Your calculation and history stay unchanged.</dd></div>
           <div><dt>Install and use offline</dt><dd>Use your browser’s Install or Add to Home Screen option if offered. Once the first online visit finishes loading, CalcXG can work offline in supported browsers.</dd></div>
         </dl>
       </dialog>

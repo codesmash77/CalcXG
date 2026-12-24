@@ -1,6 +1,6 @@
 import {askCalc,activeCalculatorBuild,calcWorkerBuild} from './calculatorUpdateWorker';
 import {release,calcGenerationKey,canForceCalculator,reserveCalcGeneration,cancelCalcGeneration} from './calculatorWriteGuard';
-import {formatAnswer,formatLegacyAnswer,isStoredExpression} from './calculator';
+import {formatAnswer,formatLegacyAnswer,isStoredExpression,validatedAnswer} from './calculator';
 import {validLook} from './themes';
 import {sanitizeFxState} from './fxRates';
 import {beginNaturalHandoff,handoffRetryAllowed} from './naturalHandoff';
@@ -11,9 +11,10 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const epoch=()=>{try{return JSON.parse(localStorage.getItem(calcGenerationKey)||'null')}catch{return null}};
 export function encodeResume(target,value){
  if(!validBuild.test(target)||!value||typeof value.expression!=='string'||value.expression.length>160||!expressionGrammar.test(value.expression))return null;
- const continued=value.continued&&Number.isFinite(value.continued.precise)&&typeof value.continued.display==='string'&&
-  [formatAnswer(value.continued.precise),formatLegacyAnswer(value.continued.precise)].includes(value.continued.display)&&
-  (value.expression===value.continued.display||value.expression.startsWith(value.continued.display)&&/^[+*/^-]/.test(value.expression.slice(value.continued.display.length)))?{display:value.continued.display,precise:value.continued.precise}:undefined;
+ const continued=value.continued&&typeof value.continued.display==='string'&&
+  (value.expression===value.continued.display||value.expression.startsWith(value.continued.display)&&/^[+*/^-]/.test(value.expression.slice(value.continued.display.length)))?validatedAnswer(value.continued.display,value.continued.precise,value.continued.exact,value.continued.approximate):undefined;
+ if(value.continued?.exact!==undefined&&!continued)return null;
+
  if(value.isResult&&(!value.expression||!Number.isFinite(Number(value.expression))))return null;
  return {version:1,target,created:Date.now(),expression:value.expression,isResult:Boolean(value.isResult),error:typeof value.error==='string'?value.error.slice(0,220):'',continued,scientific:Boolean(value.scientific),currencyMode:Boolean(value.currencyMode),currency:value.currency?sanitizeFxState(value.currency):undefined,
   look:validLook(value.look)?value.look:undefined,tone:value.tone==='light'||value.tone==='dark'?value.tone:undefined,motion:['system','on','still'].includes(value.motion)?value.motion:undefined,

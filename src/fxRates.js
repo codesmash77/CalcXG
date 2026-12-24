@@ -6,6 +6,12 @@ const BUDGET_KEY='calcxg.fx-budget.v1';
 const RETRY_KEY='calcxg.fx-retry.v1';
 export const FX_TTL=15*60*1000;
 const RETENTION=7*24*60*60*1000;
+const DAY=86400000;
+// Retrieval time and per-pair observation time are different. A fresh
+// response does not make an old rate current. Thresholds are conservative
+// local display rules, not a guarantee of executable market quotations.
+export function observationStale(q,quote,now=Date.now()){const observed=timestamp(q?.observedAt);if(observed===null)return true;const delay=Math.max(15,Number(quote?.delayMinutes)||15)*60000;const limit=q.source==='live'?(quote?.session==='open'?delay+30*60000:4*DAY):4*DAY;return Boolean(q.providerStale??q.stale)||now-observed>limit||observed>now+60000;}
+export const observationExpired=(q,now=Date.now())=>timestamp(q?.observedAt)===null||now-timestamp(q.observedAt)>RETENTION;
 export const MAX_TARGETS=12;
 const MAX_AMOUNT=1e12;
 const MAX_OUTPUT=1e15;
@@ -32,7 +38,7 @@ export function writeFxState(state,storage=accessibleStorage()){
 }
 export function parseAmount(amount){
  if(!validAmountText(amount)||!/[0-9]/.test(amount))return null;
- const n=Number(amount);return Number.isFinite(n)&&n>=0&&n<MAX_AMOUNT?n:null;
+ const n=Number(amount);return Number.isFinite(n)&&n>=0&&n<=MAX_AMOUNT?n:null; // textual 12-digit bound is authoritative; display conversion uses exact decimal text.
 }
 export function setAmount(state,value){return validAmountText(value)?{...state,amount:value}:state}
 export function setBase(state,base){
@@ -55,27 +61,27 @@ export function normalizeLatest(payload,base,now=Date.now()){
  if(served===null||served>now+5*60*1000||served<now-RETENTION)throw Error('Provider response timestamp is invalid.');
  const derived=new Set(Array.isArray(payload.derived_symbols)?payload.derived_symbols:[]);
  const unavailable=new Set(Array.isArray(payload.unavailable)?payload.unavailable:[]);
+ const delay=Number.isInteger(payload.delayed_minutes)&&payload.delayed_minutes>=15&&payload.delayed_minutes<=1440?payload.delayed_minutes:15;
  const rates={};
  for(const [code,rate] of Object.entries(payload.rates)){
   const observed=timestamp(payload.effective_at[code]),source=payload.sources[code],stale=payload.stale[code];
   if(!known(code)||code===base||unavailable.has(code)||typeof rate!=='number'||!Number.isFinite(rate)||rate<=0||rate>1e12||
-    observed===null||observed>served+60000||!sourceTypes.has(source)||typeof stale!=='boolean')continue;
-  rates[code]={rate,observedAt:payload.effective_at[code],source,stale,derived:derived.has(code)};
+    observed===null||observed>served+60000||observed>now+60000||now-observed>RETENTION||!sourceTypes.has(source)||typeof stale!=='boolean')continue;
+  const q={rate,observedAt:payload.effective_at[code],source,providerStale:stale,derived:derived.has(code)};q.stale=observationStale(q,{session:payload.market_session,delayMinutes:delay},now);rates[code]=q;
  }
  if(!Object.keys(rates).length)throw Error('Provider returned no usable rates.');
  // This keyless feed is documented as delayed; a missing/invalid delay must
  // never cause the UI to imply a paid real-time rate.
- const delay=Number.isInteger(payload.delayed_minutes)&&payload.delayed_minutes>=15&&payload.delayed_minutes<=1440?payload.delayed_minutes:15;
  return {base,rates,session:payload.market_session,servedAt:payload.timestamp,retrievedAt:now,delayMinutes:delay};
 }
 function normalizeCache(x,now){
- if(!record(x)||!known(x.base)||!record(x.rates)||!sessions.has(x.session)||timestamp(x.servedAt)===null||
+ if(!record(x)||!known(x.base)||!record(x.rates)||!sessions.has(x.session)||timestamp(x.servedAt)===null||timestamp(x.servedAt)>now+5*60000||now-timestamp(x.servedAt)>RETENTION||
    !Number.isFinite(x.retrievedAt)||x.retrievedAt>now+60000||now-x.retrievedAt>RETENTION||!Number.isInteger(x.delayMinutes)||x.delayMinutes<15||x.delayMinutes>1440)return null;
  const rates={};
  for(const [code,q] of Object.entries(x.rates)){
   if(!known(code)||code===x.base||!record(q)||typeof q.rate!=='number'||!Number.isFinite(q.rate)||q.rate<=0||q.rate>1e12||
-  timestamp(q.observedAt)===null||timestamp(q.observedAt)>timestamp(x.servedAt)+60000||!sourceTypes.has(q.source)||typeof q.stale!=='boolean'||typeof q.derived!=='boolean')continue;
-  rates[code]={rate:q.rate,observedAt:q.observedAt,source:q.source,stale:q.stale,derived:q.derived};
+  timestamp(q.observedAt)===null||timestamp(q.observedAt)>timestamp(x.servedAt)+60000||timestamp(q.observedAt)>now+60000||observationExpired(q,now)||!sourceTypes.has(q.source)||typeof q.stale!=='boolean'||typeof q.derived!=='boolean')continue;
+  const item={rate:q.rate,observedAt:q.observedAt,source:q.source,providerStale:typeof q.providerStale==='boolean'?q.providerStale:q.stale,derived:q.derived};item.stale=observationStale(item,x,now);rates[code]=item;
  }
  return Object.keys(rates).length?{base:x.base,rates,session:x.session,servedAt:x.servedAt,retrievedAt:x.retrievedAt,delayMinutes:x.delayMinutes}:null;
 }
@@ -93,12 +99,12 @@ export function saveFxCache(quote,now=Date.now(),storage=accessibleStorage()){
  inMemoryCache=unique;
  try{storage.setItem(FX_CACHE_KEY,JSON.stringify({version:1,quotes:unique}))}catch{}
 }
-export function convertAmount(amount,rate){
- const n=parseAmount(amount);
- if(n===null||typeof rate!=='number'||!Number.isFinite(rate)||rate<=0)return null;
- const value=n*rate;
- return Number.isFinite(value)&&value<MAX_OUTPUT?value:null;
-}
+function decimalRatio(text){const m=/^(\d+(?:\.\d*)?|\.\d+)(?:e([+-]?\d+))?$/i.exec(text);if(!m)return null;const [whole,fraction='']=m[1].split('.'),e=Number(m[2]||0)-fraction.length;if(!Number.isSafeInteger(e)||Math.abs(e)>400)return null;let n=BigInt((whole||'0')+fraction);return e>=0?{n:n*10n**BigInt(e),d:1n}:{n,d:10n**BigInt(-e)};}
+function conversionRatio(amount,rate){if(parseAmount(amount)===null||typeof rate!=='number'||!Number.isFinite(rate)||rate<=0)return null;const a=decimalRatio(amount),b=decimalRatio(String(rate));if(!a||!b)return null;const n=a.n*b.n,d=a.d*b.d;return n<BigInt(MAX_OUTPUT)*d?{n,d}:null;}
+export function convertAmount(amount,rate){const q=conversionRatio(amount,rate);if(!q)return null;const value=Number(amount)*rate;return Number.isFinite(value)?value:null;}
+// Currency results are rounded from decimal input text and the received rate's
+// decimal representation, rather than from an IEEE product near a cent boundary.
+export function formatConvertedAmount(amount,rate,code){const q=conversionRatio(amount,rate);if(!q)return '—';const minor=currencyByCode.get(code)?.minor??2,value=Number(amount)*rate;if(q.n>0n&&q.n*100000000n<q.d)return '< 0.00000001';const digits=Math.max(minor,value>0&&value<1?Math.min(8,Math.max(minor,Math.ceil(-Math.log10(value))+2)):minor),scale=10n**BigInt(digits),rounded=(2n*q.n*scale+q.d)/(2n*q.d),integer=rounded/scale,fraction=(rounded%scale).toString().padStart(digits,'0').replace(/0+$/,'').padEnd(minor,'0');return new Intl.NumberFormat('en-US',{maximumFractionDigits:0}).format(integer)+(fraction?'.'+fraction:'');}
 export function formatConverted(value,code){
  const minor=currencyByCode.get(code)?.minor??2;
  if(!Number.isFinite(value)||value<0)return '—';
@@ -114,7 +120,9 @@ export function retryAfter(value,now=Date.now()){
  return now+Math.max(30000,Math.min(86400000,Number.isFinite(n)&&n>=0?n:60000));
 }
 export class FxRetryError extends Error {constructor(message,until){super(message);this.name='FxRetryError';this.until=until}}
-let recent=[],retryUntil=0;
+let recent=[],retryUntil=0,ticketSequence=0;
+const ticketPrefix=Math.random().toString(36).slice(2)+'-'+Date.now().toString(36);
+function ticketValue(v){if(typeof v==='number'&&Number.isFinite(v))return {at:Math.floor(v),id:'legacy-'+String(v)};if(record(v)&&Number.isSafeInteger(v.at)&&typeof v.id==='string'&&v.id.length<=90&&/^[a-zA-Z0-9._-]+$/.test(v.id))return v;return null;}
 export function retryDeadline(storage=accessibleStorage(),now=Date.now()){
  let saved=0;try{saved=Number(storage.getItem(RETRY_KEY)||'0')}catch{}
  return Math.max(retryUntil,Number.isFinite(saved)&&saved<=now+86400000?saved:0);
@@ -123,14 +131,14 @@ function setRetry(until,storage){retryUntil=until;try{storage.setItem(RETRY_KEY,
 async function admit(now,storage){
  const work=()=>{
   const existing=retryDeadline(storage,now);if(existing>now)throw new FxRetryError('Rate service is temporarily paused.',existing);
-  let stored=[];try{const raw=storage.getItem(BUDGET_KEY);if(raw&&raw.length<2000){const x=JSON.parse(raw);if(Array.isArray(x))stored=x}}catch{}
-  const all=[...new Set([...recent,...stored])].filter(t=>Number.isFinite(t)&&t<=now&&now-t<3600000).sort((a,b)=>a-b);
-  const perMinute=all.filter(t=>now-t<60000);
+  let stored=[];try{const raw=storage.getItem(BUDGET_KEY);if(raw&&raw.length<24000){const x=JSON.parse(raw);if(Array.isArray(x))stored=x}}catch{}
+  const all=[...new Map([...recent,...stored].map(ticketValue).filter(t=>t&&t.at<=now+1000&&now-t.at<3600000).map(t=>[t.id,t])).values()].sort((a,b)=>a.at-b.at);
+  const perMinute=all.filter(t=>now-t.at<60000);
   if(perMinute.length>=8||all.length>=90){
-   const until=Math.max(now+1000,perMinute.length>=8?perMinute[0]+60000:0,all.length>=90?all[0]+3600000:0);
+   const until=Math.max(now+1000,perMinute.length>=8?perMinute[0].at+60000:0,all.length>=90?all[0].at+3600000:0);
    throw new FxRetryError('Rate checks are paused briefly to stay within the free service limit.',until);
   }
-  const ticket=all.includes(now)?now+0.001:now;recent=[...all,ticket];try{storage.setItem(BUDGET_KEY,JSON.stringify(recent))}catch{}
+  const ticket={at:Math.floor(now),id:ticketPrefix+'-'+(++ticketSequence)};recent=[...all,ticket];try{storage.setItem(BUDGET_KEY,JSON.stringify(recent))}catch{}
  };
  return globalThis.navigator?.locks?globalThis.navigator.locks.request('calcxg-fx-rate-budget-v1',work):work();
 }
@@ -138,6 +146,7 @@ export async function fetchLatestRates(base,{signal,now=Date.now(),storage=acces
  if(!known(base))throw Error('Unsupported source currency.');
  if(signal?.aborted)throw new DOMException('Aborted','AbortError');
  await admit(now,storage);
+ if(signal?.aborted)throw new DOMException('Aborted','AbortError');
  const controller=new AbortController(),cancel=()=>controller.abort();
  signal?.addEventListener('abort',cancel,{once:true});if(signal?.aborted)cancel();
  const timer=setTimeout(cancel,15000);

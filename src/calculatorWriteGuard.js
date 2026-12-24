@@ -8,8 +8,8 @@ function epoch(){return decode(localStorage.getItem(EPOCH));}
 function put(value){localStorage.setItem(EPOCH,JSON.stringify(value));}
 function writable(){try{const raw=localStorage.getItem(EPOCH),e=decode(raw);return !raw||e?.phase==='active'&&e.build===release;}catch{return false;}}
 export function canForceCalculator(){try{return Boolean(navigator.locks&&localStorage.getItem(calculatorStorageKey)!==undefined);}catch{return false;}}
-export function saveCalculatorProtected(history,angle,expected,memory){
- const write=()=>writable()?saveCalculator(history,angle,expected,memory):{ok:false,reason:'stale'};
+export function saveCalculatorProtected(history,angle,expected,memory,memoryExact,memoryApproximate){
+ const write=()=>writable()?saveCalculator(history,angle,expected,memory,memoryExact,memoryApproximate):{ok:false,reason:'stale'};
  // Older browsers retain the original synchronous compare-and-save behavior
  // but are not eligible for forced multi-window activation without Web Locks.
  try{return navigator.locks?navigator.locks.request('calcxg-history-write-v1',write).catch(()=>({ok:false,reason:'unavailable'})):write();}catch{return {ok:false,reason:'unavailable'};}
