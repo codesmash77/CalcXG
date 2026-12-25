@@ -1,0 +1,35 @@
+/* The scroll viewport is constrained; its intrinsic one-line child remains
+   entirely reachable from the first to last digit, even on a narrow screen.
+   Avoid right-aligning overflow itself (which can hide the leading digits). */
+.single-line-viewport{
+ display:block;inline-size:100%;max-inline-size:100%;min-inline-size:0;
+ overflow-x:auto;overflow-y:hidden;white-space:nowrap;overflow-wrap:normal;
+ word-break:normal;direction:ltr;container-type:inline-size;
+ scrollbar-width:auto;scrollbar-color:currentColor transparent;overscroll-behavior-x:contain;
+}
+.single-line-value{
+ display:block;inline-size:max-content;min-inline-size:100%;max-inline-size:none;
+ white-space:nowrap;overflow-wrap:normal;word-break:normal;direction:ltr;line-height:1.12;
+}
+.single-line-value[data-size="medium"]{font-size:min(1em,clamp(1.3rem,6vw,2.6rem));font-size:min(1em,clamp(1.3rem,7.2cqi,2.6rem))}
+.single-line-value[data-size="long"]{font-size:min(1em,clamp(1.1rem,4.5vw,2rem));font-size:min(1em,clamp(1.1rem,5.1cqi,2rem))}
+.single-line-value[data-size="wide"]{font-size:min(1em,clamp(1.05rem,3.8vw,1.6rem));font-size:min(1em,clamp(1.05rem,3.6cqi,1.6rem))}
+.single-line-viewport:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.calculator-shell[data-look][data-theme] .calculator-readout--result{
+ /* Retain the current theme's font, colour and line-height. The Copy button
+    has its own row, so the number uses the full available readout. */
+ padding-inline:0;touch-action:pan-x pan-y pinch-zoom;
+}
+.calculator-shell[data-look][data-theme] .calculator-readout--result .single-line-value{text-align:right}
+.calculator-shell[data-look][data-theme] .calculator-readout--result:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.calculator-result-tools{
+ display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:.4rem;
+ min-inline-size:0;
+}
+.calculator-shell[data-look][data-theme] .calculator-display .calculator-result-tools .result-copy{
+ float:none;position:static;margin:.1rem 0 .25rem;flex:0 0 auto;
+}
+.single-line-hint{
+ color:inherit;font-family:"Calc Saira",sans-serif;font-size:.8rem;
+ opacity:1;line-height:1.25;margin:.15rem 0;min-inline-size:0;overflow-wrap:anywhere;
+}

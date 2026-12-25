@@ -3,6 +3,7 @@ import {currencies,currencyByCode} from './currencyCatalog';
 import {FX_TTL,MAX_TARGETS,addTarget,convertAmount,fetchLatestRates,formatConvertedAmount,observationStale,observationExpired,formatRate,parseAmount,readFxCache,removeTarget,retryDeadline,saveFxCache,setAmount,setBase,swapTarget} from './fxRates';
 import './CurrencyPanel.css';
 import {ExternalMark} from './SiteFooter';
+import {resultSizeTier,scrollResultKeys,useSingleLineResult} from './singleLineResult';
 
 const utc=value=>{const d=new Date(value);return Number.isFinite(d.getTime())?new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',dateStyle:'medium',timeStyle:'short'}).format(d)+' UTC':'Unknown observation'};
 const marketNames={open:'Market open',weekend:'Weekend · last observation',interbank_closed:'Market closed · last observation'};
@@ -10,6 +11,12 @@ const sourceNames={live:'Delayed market quote',ecb_daily:'ECB daily reference',m
 const label=code=>currencyByCode.get(code)?.name||code;
 function initialQuote(base){return readFxCache(base)}
 function onlineNow(){return typeof navigator==='undefined'||navigator.onLine!==false}
+
+function ConvertedAmount({text,code}){
+ const viewport=useRef(null),overflow=useSingleLineResult(viewport,text);
+ const hintId='fx-result-scroll-'+code;
+ return <><strong className="fx-amount-viewport single-line-viewport" ref={viewport} role="group" aria-label={code+' converted amount'} tabIndex={overflow?0:undefined} aria-describedby={overflow?hintId:undefined} onKeyDown={scrollResultKeys}><span className="single-line-value" data-size={resultSizeTier(text)}>{text}</span></strong><span className="fx-unit">{code}</span>{overflow&&<p id={hintId} className="single-line-hint fx-amount-hint">Scroll sideways for the full amount.</p>}</>
+}
 
 export default function CurrencyPanel({value,onChange}){
  const [quote,setQuote]=useState(()=>initialQuote(value.base));
@@ -91,7 +98,7 @@ export default function CurrencyPanel({value,onChange}){
     const rate=q?.rates[code],expired=rate&&observationExpired(rate,currentTime),stale=rate&&observationStale(rate,q,currentTime),converted=rate&&!expired?convertAmount(value.amount,rate.rate):null;
     return <article className="fx-target" key={code} aria-labelledby={'fx-target-'+code}>
      <div className="fx-target-head"><h4 id={'fx-target-'+code}>{code}<small>{label(code)}</small></h4><div className="fx-target-actions"><button type="button" aria-label={'Swap '+value.base+' and '+code} title={'Swap source and '+code+' (amount unchanged)'} onClick={()=>onChange(s=>swapTarget(s,code))}>⇄</button><button type="button" aria-label={'Remove '+code} disabled={value.targets.length===1} onClick={()=>onChange(s=>removeTarget(s,code))}>×</button></div></div>
-     <div className="fx-converted" data-testid={'fx-result-'+code}>{converted!==null?<><strong>{formatConvertedAmount(value.amount,rate.rate,code)}</strong><span>{code}</span></>:<strong>—</strong>}</div>
+     <div className="fx-converted" data-testid={'fx-result-'+code}>{converted!==null?<ConvertedAmount text={formatConvertedAmount(value.amount,rate.rate,code)} code={code}/>:<strong>—</strong>}</div>
      {rate?<><p className="fx-quote">1 {value.base} = {formatRate(rate.rate)} {code}</p><p className="fx-quote-note">{sourceNames[rate.source]}{rate.source==='live'?' · '+q.delayMinutes+' min delay':''}{rate.derived?' · Derived via another rate':''}<br/>Observed {utc(rate.observedAt)}{rate.providerStale?' · Provider marked stale':''}{stale&&!rate.providerStale?' · Observation is stale':''}{expired?' · Observation expired; refresh required':''}{!online||cached||age>=FX_TTL?' · Saved quote':''}</p>{!expired&&valid!==null&&converted===null&&<p className="fx-quote-note">Amount too large for a reliable numeric display.</p>}</>:<p className="fx-quote-note">{loading?'Awaiting rate…':'No available rate for this currency.'}</p>}
      <a className="fx-compare" href={'https://www.google.com/finance/quote/'+value.base+'-'+code} target="_blank" rel="noopener noreferrer">Compare on Google Finance <ExternalMark/></a>
     </article>

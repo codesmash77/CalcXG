@@ -7,6 +7,8 @@ import './App.css';
 import './Themes.css';
 import './ApprovedConsole.css';
 import './ReadableContrast.css';
+import './SingleLineResult.css';
+import {resultSizeTier,scrollResultKeys,useSingleLineResult} from './singleLineResult';
 import {themes, validLook, defaultLook, themeFor, themePreview} from './themes';
 import {ThemeScene} from './ThemeScene';
 import {ThemeInstrument} from './ThemeInstrument';
@@ -159,6 +161,9 @@ function App() {
   }
   const suffix = continuedSuffix(state);
   const canSwipeEdit = Boolean(expression && !isResult);
+  const displayValue=display(suffix ? 'Ans' + suffix : expression || '0');
+  const singleLineResult=isResult&&!error;
+  const resultOverflow=useSingleLineResult(readout,displayValue,singleLineResult&&!currencyMode);
   function startReadoutSwipe(event) {
     if (event.pointerType !== 'touch') return;
     if (!event.isPrimary || !canSwipeEdit) { swipe.current = null; return; }
@@ -271,10 +276,11 @@ function App() {
         <div className="calculator-display">
           <div className="readout-label"><span>Expression</span><span>{scientificMode ? angle : 'BASIC'}</span></div>
           {isResult&&state.resultExpression&&<div className="actual-equation">{display(state.resultExpression)} =</div>}
-          <div className={'calculator-readout'+(canSwipeEdit?' calculator-readout--editing':'')} data-testid="calculator-readout" role="group" aria-label="Calculator display" ref={readout} tabIndex={-1}
+          <div className={'calculator-readout'+(canSwipeEdit?' calculator-readout--editing':'')+(singleLineResult?' calculator-readout--result single-line-viewport':'')} data-testid="calculator-readout" role="group" aria-label="Calculator display" ref={readout}
+            tabIndex={singleLineResult&&resultOverflow?0:-1} aria-describedby={singleLineResult&&resultOverflow?'calculator-result-scroll-hint':undefined}
+            onKeyDown={singleLineResult?scrollResultKeys:undefined}
             onPointerDown={startReadoutSwipe} onPointerMove={moveReadoutSwipe} onPointerUp={finishReadoutSwipe} onPointerCancel={()=>{swipe.current=null;}}>
-
-            {display(suffix ? 'Ans' + suffix : expression || '0')}
+            {singleLineResult?<span className="single-line-value" data-size={resultSizeTier(displayValue)}>{displayValue}</span>:displayValue}
           </div>
           {canSwipeEdit&&<p className="calculator-swipe-hint">Swipe the expression left or right to delete the last entry.</p>}
           <p className="calculator-error" role="status" aria-live="polite">
@@ -282,7 +288,10 @@ function App() {
           </p>
           {isResult&&!error&&state.continued?.approximate&&<p className="calculator-precision-note">{state.continued.exact?'Rounded display · exact fraction retained':'Approximate result'}</p>}
           {isResult && !error && (
-            <button type="button" className="guide-trigger result-copy" onClick={copyResult}>Copy result</button>
+            <div className="calculator-result-tools">
+              {resultOverflow&&<p id="calculator-result-scroll-hint" className="single-line-hint calculator-precision-note">Scroll sideways for the full result.</p>}
+              <button type="button" className="guide-trigger result-copy" onClick={copyResult}>Copy result</button>
+            </div>
           )}
         </div>
         {showHint && (

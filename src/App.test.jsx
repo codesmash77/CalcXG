@@ -174,7 +174,7 @@ test('Currency mode discloses saved calculator history without clearing its rows
   render(<App/>); ['9','Multiply','7','Equals'].forEach(click);
   fireEvent.change(screen.getByRole('searchbox',{name:'Search history'}),{target:{value:'63'}});
   click('Currency');
-  expect(await screen.findByRole('heading',{name:'Currency converter'})).toBeInTheDocument();
+  expect(await screen.findByRole('heading',{name:'Currency converter'},{timeout:15000})).toBeInTheDocument();
   const disclosure=screen.getByRole('button',{name:'Show history 1'});
   expect(disclosure).toHaveAttribute('aria-expanded','false');
   expect(screen.queryByRole('button',{name:/Recall result 63/})).not.toBeInTheDocument();

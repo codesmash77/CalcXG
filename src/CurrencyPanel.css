@@ -25,9 +25,9 @@
 .fx-target-head h4 small{display:block;font:500 .8rem "Calc Saira",sans-serif;overflow-wrap:anywhere;color:var(--look-muted)}
 .fx-target-actions{display:flex;gap:.3rem;flex:0 0 auto}
 .fx-target-actions button{padding:.1rem .4rem;color:var(--look-ink);font-size:1.2rem;line-height:1}
-.fx-converted{display:flex;gap:.4rem;align-items:baseline;justify-content:flex-start;flex-wrap:wrap;min-width:0;color:var(--look-ink)}
+.fx-converted{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.3rem .4rem;align-items:baseline;min-width:0;color:var(--look-ink)}
 .fx-converted strong{font:700 clamp(1.35rem,4vw,2rem)/1.15 "Calc Digits",monospace;overflow-wrap:anywhere;word-break:break-word}
-.fx-converted span{font:.78rem "Calc Digits",monospace;color:var(--look-muted)}
+.fx-converted>.fx-unit{font:.78rem "Calc Digits",monospace;color:var(--look-muted);white-space:nowrap}
 .fx-quote{font:650 .8rem "Calc Digits",monospace;color:var(--look-ink);overflow-wrap:anywhere}
 .fx-quote-note{font-size:.75rem;color:var(--look-muted);line-height:1.45;overflow-wrap:anywhere}
 .fx-compare{display:inline-flex;align-items:center;gap:.25rem;min-height:44px;width:fit-content}
@@ -51,3 +51,8 @@
 /* Condense spacing, not quote disclosures or hit areas. */
 @media(max-width:820px){.currency-panel{gap:.55rem}.fx-heading h2{font-size:clamp(1.2rem,5vw,1.55rem)}.fx-heading .calculator-eyebrow{font-size:.68rem}.fx-status{font-size:.78rem;padding:.22rem .45rem}.fx-provider-line{gap:.3rem}.fx-field{gap:.22rem}.fx-targets{gap:.5rem}.fx-target{gap:.3rem;padding:.5rem}.fx-target-head{gap:.3rem}.fx-quote-note{font-size:.82rem}.fx-caption,.fx-message{font-size:.86rem;line-height:1.35}.fx-compare{font-size:.86rem}.fx-target-header{padding-top:.15rem}.fx-input-grid{gap:.4rem}}
 @media(min-width:360px) and (max-width:450px){.fx-input-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}.fx-currency-pick{min-height:48px;padding:.35rem .45rem}.fx-currency-pick strong{font-size:1rem}.fx-currency-pick small{font-size:.72rem}}
+
+.fx-converted .fx-amount-viewport{min-width:0;overflow-wrap:normal;word-break:normal;white-space:nowrap;touch-action:pan-x pan-y pinch-zoom}
+.fx-converted .single-line-value{text-align:left}
+.fx-converted .fx-amount-hint{grid-column:1/-1;color:var(--look-ink)}
+.fx-converted .fx-amount-viewport:focus-visible{outline-color:currentColor}
