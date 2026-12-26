@@ -1,8 +1,8 @@
 import React,{useEffect,useRef,useState} from 'react';
-import { askCalc,activeCalculatorBuild } from './calculatorUpdateWorker';
+import { askCalc,activeCalculatorBuild,calcWorkerBuild } from './calculatorUpdateWorker';
 import { release,canForceCalculator,reserveCalcGeneration,cancelCalcGeneration } from './calculatorWriteGuard';
 import './UpdateCenter.css';
-import {tryAutomaticUpdate} from './automaticUpdate';
+import {tryAutomaticUpdate,getPublishedDescriptor} from './automaticUpdate';
 const initial='Updates are checked automatically while CalcXG is visible and online. An unfinished calculation is protected; saved history stays here.';
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const valid=/^[a-f0-9]{12}$/;
@@ -22,7 +22,7 @@ export function UpdateCenter({beforeReload,autoReady=false,prepareAutoReload,ava
  const stop=()=>{busyRef.current=false;setBusy(false);};
  const latest=useRef(null);latest.current={beforeReload,prepareAutoReload,autoReady};
  const automatic=useRef(null);
- automatic.current=async()=>{
+ automatic.current=async descriptor=>{
   const state=latest.current;
   if(!state.autoReady||!state.prepareAutoReload||document.querySelector('dialog[open]')||document.visibilityState!=='visible'||!navigator.onLine||!start())return;
   try{await tryAutomaticUpdate({
@@ -30,20 +30,25 @@ export function UpdateCenter({beforeReload,autoReady=false,prepareAutoReload,ava
     before:()=>latest.current.beforeReload(),
     prepare:(target,options)=>latest.current.prepareAutoReload(target,options),
     status:text=>setMessage(text)
-  });}finally{stop();}
+  },descriptor);}finally{stop();}
  };
+ const wakeAuto=useRef(()=>{});
  useEffect(()=>{
   if(!('serviceWorker'in navigator))return;
-  let timer=0;
-  const schedule=()=>{if(timer)clearTimeout(timer);timer=setTimeout(()=>{timer=0;void automatic.current?.()},1200)};
-  const tick=setInterval(schedule,45000);
-  window.addEventListener('focus',schedule);window.addEventListener('online',schedule);document.addEventListener('visibilitychange',schedule);document.addEventListener('close',schedule,true);navigator.serviceWorker.addEventListener('controllerchange',schedule);
-  schedule();
-  return()=>{clearInterval(tick);if(timer)clearTimeout(timer);window.removeEventListener('focus',schedule);window.removeEventListener('online',schedule);document.removeEventListener('visibilitychange',schedule);document.removeEventListener('close',schedule,true);navigator.serviceWorker.removeEventListener('controllerchange',schedule)};
+  let timer=0,due=Infinity,disposed=false,running=false,lastNetwork=0,descriptor=null;
+  const CHECK=8000,TICK=2500,visible=()=>!disposed&&document.visibilityState==='visible'&&navigator.onLine;
+  const clear=()=>{clearTimeout(timer);timer=0;due=Infinity;};
+  const schedule=(ms=0)=>{if(!visible()){clear();return;}const at=Date.now()+ms;if(timer&&due<=at)return;clear();due=at;timer=setTimeout(()=>{timer=0;due=Infinity;void tick()},ms);};
+  async function tick(){if(!visible())return;if(running||busyRef.current){schedule(TICK);return;}running=true;try{
+   if(Date.now()-lastNetwork>=CHECK){lastNetwork=Date.now();descriptor=await getPublishedDescriptor();if(!visible())return;
+    if(descriptor?.build&&descriptor.build!==release){const reg=await navigator.serviceWorker.getRegistration('/');if(reg&&!reg.installing&&(!reg.waiting||await calcWorkerBuild(reg.waiting)!==descriptor.build)){await Promise.race([reg.update().catch(()=>{}),wait(18000)]);}if(reg?.waiting)setWaiting(true);}}
+   if(visible()&&descriptor?.schema===1&&descriptor.previous===release)await automatic.current?.(descriptor);
+  }catch{/* explicit check remains available */}finally{running=false;if(visible())schedule(Math.min(TICK,Math.max(0,CHECK-(Date.now()-lastNetwork))));}}
+  const wake=()=>visible()?schedule():clear();wakeAuto.current=wake;
+  for(const event of ['focus','online','offline','pageshow'])window.addEventListener(event,wake);document.addEventListener('visibilitychange',wake);document.addEventListener('close',wake,true);navigator.serviceWorker.addEventListener('controllerchange',wake);schedule(1000);
+  return()=>{disposed=true;clear();wakeAuto.current=()=>{};for(const event of ['focus','online','offline','pageshow'])window.removeEventListener(event,wake);document.removeEventListener('visibilitychange',wake);document.removeEventListener('close',wake,true);navigator.serviceWorker.removeEventListener('controllerchange',wake);};
  },[]);
- // As soon as an unfinished calculation becomes clean, verify again rather
- // than forcing the user to wait for the next periodic timer.
- useEffect(()=>{if(!autoReady)return;const t=setTimeout(()=>void automatic.current?.(),1800);return()=>clearTimeout(t)},[autoReady]);
+ useEffect(()=>{if(autoReady)wakeAuto.current();},[autoReady]);
 
  async function prove(target){
   if(!valid.test(target??''))return false;
@@ -101,7 +106,7 @@ export function UpdateCenter({beforeReload,autoReady=false,prepareAutoReload,ava
    if(!confirm('Force update only this calculator window? There is no unfinished calculation here. Saved history stays on this device, and other windows keep their exact older views.'))return;
    if(!await reserveCalcGeneration(next.build,expected))throw Error('Could not safely reserve shared history writes. Copy results and use the normal update path.');
    prepared.current=true;forceTarget.current=next.build;status('activating','Verifying and activating the new calculator. Do not reload until confirmed.');
-   const answer=await askCalc(next.worker,{type:'calcxg-install-update',revision:next.build,activeBuild:release,confirmed:true},22000);
+   const answer=await askCalc(next.worker,{type:'calcxg-install-explicit-v2',revision:next.build,activeBuild:release,confirmed:true},22000);
    if(answer?.accepted===false){await cancelCalcGeneration(next.build,await activeCalculatorBuild());prepared.current=false;forceTarget.current=null;throw Error(blocked(answer.reason));}
    status('activating',answer?.accepted?'Force update accepted. Waiting for browser activation of the verified version…':'Force reply pending. Waiting for verified activation…');
    for(let i=0;i<55;i++){if(await prove(next.build))return;await wait(1000);}

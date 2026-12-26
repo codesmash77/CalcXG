@@ -1,5 +1,5 @@
 import {askCalc,activeCalculatorBuild,calcWorkerBuild} from './calculatorUpdateWorker';
-import {release,calcGenerationKey,canForceCalculator,reserveCalcGeneration,cancelCalcGeneration} from './calculatorWriteGuard';
+import {release,calcGenerationKey} from './calculatorWriteGuard';
 import {formatAnswer,formatLegacyAnswer,isStoredExpression,validatedAnswer} from './calculator';
 import {validLook} from './themes';
 import {sanitizeFxState} from './fxRates';
@@ -30,7 +30,7 @@ const visibleOnline=()=>document.visibilityState==='visible'&&navigator.onLine;
 // Bound both the fetch and decoded body. A stalled version request must not
 // hold the cross-tab update lock forever, and an oversized response is not
 // a valid release manifest.
-export async function getPublished(){
+export async function getPublishedDescriptor(){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
  let reader;
  try{
@@ -39,90 +39,28 @@ export async function getPublished(){
   reader=r.body.getReader();const decoder=new TextDecoder('utf-8',{fatal:true});let size=0,text='';
   for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>512)return null;text+=decoder.decode(value,{stream:true});}
   text+=decoder.decode();const v=JSON.parse(text);
-  return v&&typeof v.build==='string'&&validBuild.test(v.build)?v.build:null;
+  return v&&typeof v.build==='string'&&validBuild.test(v.build)?v:null;
  }catch{return null}finally{clearTimeout(timer);controller.abort();if(reader)void reader.cancel().catch(()=>{});}
 }
+export async function getPublished(){return (await getPublishedDescriptor())?.build??null;}
 export async function latestVisibleSnapshot(target,callbacks,transient){
  const latest=await callbacks.prepare(target,{allowTransient:transient});
  return latest&&visibleOnline()&&(transient||callbacks.eligible())?latest:null;
 }
-async function verifiedActivation(reg){
- if(!reg||reg.waiting||reg.installing||reg.active?.state!=='activated')return null;
- const active=await calcWorkerBuild(reg.active);if(!active)return null;
- const controller=await calcWorkerBuild(navigator.serviceWorker.controller);
- // A window which raced an already accepted activation may still be controlled
- // by its immutable predecessor. Its next same-origin scoped navigation uses
- // the verified activated registration; never initiate another Force from it.
- return controller===active||controller===release?active:null;
-}
-async function exactActive(reg,target){return await verifiedActivation(reg)===target}
-async function reloadExact(target,reg,callbacks,transient=false){
- if(!visibleOnline()||!await exactActive(reg,target))return false;
- // Capture the very latest tab state immediately before navigation, not the
- // initial preflight. An input begun during an accepted activation may be
- // restored exactly; unsaved local history/settings still block via app CAS.
- const snapshot=await callbacks.prepare(target,{allowTransient:transient});
- if(!snapshot)return false;
- if(!visibleOnline()||!await exactActive(reg,target))return false;
- // Reacquire snapshot after asynchronous proof in case input/focus changed.
- const latest=await latestVisibleSnapshot(target,callbacks,transient);
- if(!latest||!visibleOnline()||(!transient&&!callbacks.eligible()))return false;
- const nonce=Array.from(crypto.getRandomValues(new Uint8Array(8)),x=>x.toString(16).padStart(2,'0')).join('');
- if(!saveResume({...latest,nonce}))return false;
- const url=new URL(location.href);url.searchParams.set('__calc_refresh',nonce);location.replace(url.href);return true;
-}
-export async function tryAutomaticUpdate(callbacks){
- if(!visibleOnline()||!('serviceWorker'in navigator)||!navigator.serviceWorker.controller||!canForceCalculator()||!navigator.locks)return false;
- // Cross-tab lock serializes automatic activations; the separate history
- // write lease still performs its exact compare-and-swap before Force.
+// Network detection is separate from a clean, owned root-window safe point.
+export async function tryAutomaticUpdate(callbacks,descriptor){
+ if(!visibleOnline()||!('serviceWorker'in navigator)||!navigator.serviceWorker.controller||!navigator.locks)return false;
  return navigator.locks.request('calcxg-automatic-update-v1',{ifAvailable:true},async lock=>{
   if(!lock||!visibleOnline()||!callbacks.eligible())return false;
-  let reg=await navigator.serviceWorker.getRegistration('/');if(!reg)return false;
-  const published=await getPublished();if(!published)return false;
-  const marker=epoch();
-  // A clean older document can automatically join the already verified new
-  // active generation; an unfinished one remains pinned, never discarded.
-  if(!reg.waiting&&!reg.installing){
-   const active=await verifiedActivation(reg);
-   if(active&&active!==release){
-    try{await callbacks.before();return await reloadExact(active,reg,callbacks,false)}catch{return false}
-   }
-  }
-  if(!callbacks.eligible()||published===release||marker?.phase==='pending')return false;
-  let expected;try{expected=await callbacks.before()}catch{return false}
-  if(!visibleOnline()||!callbacks.eligible())return false;
-  // Do not wake an installing or soon-to-retire worker after activation
-  // permission has been granted. Preflight itself verifies exact old active
-  // cohort and the requesting current document before any state changes.
-  try{await Promise.race([reg.update(),wait(18000)])}catch{/* retry later */}
-  for(let i=0;i<50&&reg.installing;i++)await wait(350);
-  if(reg.installing||!reg.waiting||!visibleOnline()||!callbacks.eligible())return false;
-  const worker=reg.waiting,reply=await askCalc(worker,{type:'calcxg-update-preflight',activeBuild:release},16000);
-  if(reply?.build!==published||worker!==reg.waiting)return false;
-  if(reply.reason==='capacity'||(reply.canInstall&&reply.otherWindows===0)){
-   if(!handoffRetryAllowed(published))return false;
-   callbacks.status?.('Verifying a browser-managed update. Saved calculations remain protected.');
-   let result='deferred';try{result=await beginNaturalHandoff(release,published,worker,callbacks,getPublished)}catch{}
-   if(result==='started')return true;
-   if(result!=='unsupported'||!reply.canInstall)return false;
-  }
-  if(!reply.canInstall)return false;
-  try{expected=await callbacks.before()}catch{return false}
-  if(!visibleOnline()||!callbacks.eligible()||worker!==reg.waiting)return false;
-  if(!await reserveCalcGeneration(published,expected))return false;
-  callbacks.status?.('Verified update is activating. Your calculation and history remain protected.');
-  const result=await askCalc(worker,{type:'calcxg-install-update',revision:published,activeBuild:release,confirmed:true},22000);
-  if(result?.accepted===false){await cancelCalcGeneration(published,await activeCalculatorBuild(reg));return false}
-  for(let i=0;i<60;i++){
-   reg=await navigator.serviceWorker.getRegistration('/');
-   if(await exactActive(reg,published)){
-    if(!visibleOnline())return false;
-    try{return await reloadExact(published,reg,callbacks,true)}catch{return false}
-   }
-   await wait(1000);
-  }
-  // Never guess success or roll back an uncertain accepted activation.
-  callbacks.status?.('Update activation is still being verified. Saved history remains protected.');
-  return false;
+  const reg=await navigator.serviceWorker.getRegistration('/');if(!reg||reg.installing||!reg.waiting)return false;
+  const published=descriptor?.build;
+  if(descriptor?.schema!==1||descriptor.previous!==release||!validBuild.test(published??'')||published===release||epoch()?.phase==='pending')return false;
+  if(await activeCalculatorBuild(reg)!==release||!callbacks.eligible())return false;
+  const waiting=reg.waiting,reply=await askCalc(waiting,{type:'calcxg-update-preflight',activeBuild:release},16000);
+  if(reply?.build!==published||waiting!==reg.waiting||!visibleOnline()||!callbacks.eligible())return false;
+  if(!(reply.reason==='capacity'||reply.canInstall&&reply.otherWindows===0)||!handoffRetryAllowed(published))return false;
+  callbacks.status?.('Verifying a browser-managed update. Saved calculations remain protected.');
+  const current=async()=>{const d=await getPublishedDescriptor();return d?.schema===1&&d.previous===release?d.build:null;};
+  return await beginNaturalHandoff(release,published,waiting,callbacks,current)==='started';
  }).catch(()=>false);
 }
