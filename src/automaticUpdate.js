@@ -4,6 +4,7 @@ import {formatAnswer,formatLegacyAnswer,isStoredExpression,validatedAnswer} from
 import {validLook} from './themes';
 import {sanitizeFxState} from './fxRates';
 import {beginNaturalHandoff,handoffRetryAllowed} from './naturalHandoff';
+import {createReleaseHint} from './releaseHint';
 export const AUTO_RESUME_KEY='calcxg.auto-resume.v1';
 const validBuild=/^[a-f0-9]{12}$/;
 const expressionGrammar=/^[0-9a-z.+*/^()\s-]*$/;
@@ -31,16 +32,8 @@ const visibleOnline=()=>document.visibilityState==='visible'&&navigator.onLine;
 // hold the cross-tab update lock forever, and an oversized response is not
 // a valid release manifest.
 export async function getPublishedDescriptor(){
- const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
- let reader;
- try{
-  const r=await fetch('/version.json',{cache:'no-store',credentials:'same-origin',redirect:'error',signal:controller.signal});
-  if(!r.ok||!r.body||Number(r.headers.get('content-length'))>512)return null;
-  reader=r.body.getReader();const decoder=new TextDecoder('utf-8',{fatal:true});let size=0,text='';
-  for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>512)return null;text+=decoder.decode(value,{stream:true});}
-  text+=decoder.decode();const v=JSON.parse(text);
-  return v&&typeof v.build==='string'&&validBuild.test(v.build)?v:null;
- }catch{return null}finally{clearTimeout(timer);controller.abort();if(reader)void reader.cancel().catch(()=>{});}
+ const probe=createReleaseHint({endpoint:'/version.json',buildKey:'build',schema:1,validBuild:v=>typeof v==='string'&&validBuild.test(v),visible:visibleOnline,focused:()=>document.hasFocus(),timeout:8000});
+ return probe.probe({force:true});
 }
 export async function getPublished(){return (await getPublishedDescriptor())?.build??null;}
 export async function latestVisibleSnapshot(target,callbacks,transient){

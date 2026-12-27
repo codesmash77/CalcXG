@@ -3,6 +3,7 @@ import { askCalc,activeCalculatorBuild,calcWorkerBuild } from './calculatorUpdat
 import { release,canForceCalculator,reserveCalcGeneration,cancelCalcGeneration } from './calculatorWriteGuard';
 import './UpdateCenter.css';
 import {tryAutomaticUpdate,getPublishedDescriptor} from './automaticUpdate';
+import {createReleaseHint,createWorkerDiscovery} from './releaseHint';
 const initial='Updates are checked automatically while CalcXG is visible and online. An unfinished calculation is protected; saved history stays here.';
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const valid=/^[a-f0-9]{12}$/;
@@ -32,21 +33,29 @@ export function UpdateCenter({beforeReload,autoReady=false,prepareAutoReload,ava
     status:text=>setMessage(text)
   },descriptor);}finally{stop();}
  };
- const wakeAuto=useRef(()=>{});
+ const wakeAuto=useRef(()=>{}),workerHint=useRef(null);
  useEffect(()=>{
   if(!('serviceWorker'in navigator))return;
-  let timer=0,due=Infinity,disposed=false,running=false,lastNetwork=0,descriptor=null;
-  const CHECK=8000,TICK=2500,visible=()=>!disposed&&document.visibilityState==='visible'&&navigator.onLine;
+  let timer=0,due=Infinity,disposed=false,suspended=false,running=false,descriptor=null,registration=null;
+  const TICK=2500,visible=()=>!disposed&&!suspended&&document.visibilityState==='visible'&&navigator.onLine;
+  const validBuild=v=>typeof v==='string'&&valid.test(v);
+  const hints=createReleaseHint({endpoint:'/version.json',buildKey:'build',schema:1,validBuild,visible,focused:()=>document.hasFocus()});
+  const discovery=createWorkerDiscovery({currentBuild:release,validBuild,update:()=>visible()?registration?.update():null});
+  workerHint.current=(target,r,options)=>{registration=r;return discovery.request(target,options)};
   const clear=()=>{clearTimeout(timer);timer=0;due=Infinity;};
   const schedule=(ms=0)=>{if(!visible()){clear();return;}const at=Date.now()+ms;if(timer&&due<=at)return;clear();due=at;timer=setTimeout(()=>{timer=0;due=Infinity;void tick()},ms);};
   async function tick(){if(!visible())return;if(running||busyRef.current){schedule(TICK);return;}running=true;try{
-   if(Date.now()-lastNetwork>=CHECK){lastNetwork=Date.now();descriptor=await getPublishedDescriptor();if(!visible())return;
-    if(descriptor?.build&&descriptor.build!==release){const reg=await navigator.serviceWorker.getRegistration('/');if(reg&&!reg.installing&&(!reg.waiting||await calcWorkerBuild(reg.waiting)!==descriptor.build)){await Promise.race([reg.update().catch(()=>{}),wait(18000)]);}if(reg?.waiting)setWaiting(true);}}
+   descriptor=await hints.probe();if(!visible())return;
+   if(descriptor?.build&&descriptor.build!==release){const reg=await navigator.serviceWorker.getRegistration('/');if(!visible())return;
+    if(reg&&!reg.installing&&(!reg.waiting||await calcWorkerBuild(reg.waiting)!==descriptor.build)&&visible())void workerHint.current?.(descriptor.build,reg,{manual:false});
+    if(reg?.waiting)setWaiting(true);}
    if(visible()&&descriptor?.schema===1&&descriptor.previous===release)await automatic.current?.(descriptor);
-  }catch{/* explicit check remains available */}finally{running=false;if(visible())schedule(Math.min(TICK,Math.max(0,CHECK-(Date.now()-lastNetwork))));}}
-  const wake=()=>visible()?schedule():clear();wakeAuto.current=wake;
-  for(const event of ['focus','online','offline','pageshow'])window.addEventListener(event,wake);document.addEventListener('visibilitychange',wake);document.addEventListener('close',wake,true);navigator.serviceWorker.addEventListener('controllerchange',wake);schedule(1000);
-  return()=>{disposed=true;clear();wakeAuto.current=()=>{};for(const event of ['focus','online','offline','pageshow'])window.removeEventListener(event,wake);document.removeEventListener('visibilitychange',wake);document.removeEventListener('close',wake,true);navigator.serviceWorker.removeEventListener('controllerchange',wake);};
+  }catch{/* explicit check remains available */}finally{running=false;if(visible())schedule(hints.delay());}}
+  const wake=()=>{if(visible())schedule();else{hints.pause();descriptor=null;clear()}};wakeAuto.current=wake;
+  const wakeHint=()=>{hints.wake();wake()};
+  const pageHide=()=>{suspended=true;wake()},pageShow=()=>{suspended=false;wakeHint()};
+  for(const event of ['focus','online'])window.addEventListener(event,wakeHint);window.addEventListener('offline',wake);window.addEventListener('pagehide',pageHide);window.addEventListener('pageshow',pageShow);document.addEventListener('visibilitychange',wakeHint);document.addEventListener('close',wake,true);navigator.serviceWorker.addEventListener('controllerchange',wake);wakeHint();
+  return()=>{disposed=true;hints.pause();clear();wakeAuto.current=()=>{};workerHint.current=null;for(const event of ['focus','online'])window.removeEventListener(event,wakeHint);window.removeEventListener('offline',wake);window.removeEventListener('pagehide',pageHide);window.removeEventListener('pageshow',pageShow);document.removeEventListener('visibilitychange',wakeHint);document.removeEventListener('close',wake,true);navigator.serviceWorker.removeEventListener('controllerchange',wake);};
  },[]);
  useEffect(()=>{if(autoReady)wakeAuto.current();},[autoReady]);
 
@@ -71,13 +80,11 @@ export function UpdateCenter({beforeReload,autoReady=false,prepareAutoReload,ava
   if(!start())return;setForceReady(false);candidate.current=null;status('checking','Checking for a new verified version…');
   try{
    if(!navigator.onLine)throw Error('You’re offline. Connect to check for an update.');
-   const response=await fetch('/version.json',{cache:'no-store',credentials:'same-origin',redirect:'error'});
-   if(!response.ok)throw Error('Could not verify the published version.');
-   const data=await response.json();if(!valid.test(data?.build??''))throw Error('Invalid published version.');
+   const data=await getPublishedDescriptor();if(!valid.test(data?.build??'')||data.schema!==1)throw Error('Could not verify the published version.');
    const target=data.build,r=await navigator.serviceWorker?.getRegistration('/');
    if(!r)throw Error('Offline registration is not ready. Reopen once online.');
    if(target!==release&&await prove(target))return;
-   await Promise.race([r.update().catch(()=>{}),wait(20000)]);
+   await Promise.race([(workerHint.current?workerHint.current(target,r,{manual:true}):r.update().catch(()=>{}))??Promise.resolve(),wait(20000)]);
    for(let i=0;i<50&&(r.installing||!r.waiting);i++){if(!r.waiting&&!r.installing&&target!==release&&await prove(target))return;if(i>2&&!r.installing&&!r.waiting)break;await wait(500);}
    if(target!==release&&await prove(target))return;
    const worker=r.waiting;setWaiting(!!worker);
