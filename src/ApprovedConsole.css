@@ -208,3 +208,25 @@
 }
 @media(max-width:500px){.look-option{grid-template-columns:62px minmax(0,1fr) auto;min-height:62px;padding:.45rem;gap:.5rem}}
 @media(prefers-reduced-motion:reduce){.history-disclosure svg{transition:none}}
+
+/* Five-command rail: full motion needs no switch. Retain tactile 44px
+   minimum targets, while fitting the 320px instrument without a second row. */
+.calculator-shell[data-look][data-theme] .command-rail {
+ grid-template-columns:minmax(88px,2fr) minmax(88px,2fr) minmax(44px,1fr);
+ max-width:24rem;flex-basis:14rem;
+ box-shadow:inset 0 1px 0 color-mix(in srgb,var(--command-divider) 35%,transparent);
+}
+.calculator-shell[data-look][data-theme] .command-cluster {grid-template-columns:repeat(2,minmax(44px,1fr))}
+.calculator-shell[data-look][data-theme] .command-cluster:last-child {grid-template-columns:minmax(44px,1fr)}
+.calculator-shell[data-look][data-theme] .command-cluster .command-control + .command-control {border-top:0}
+@container calc-command-head (max-width:236px) {
+ .calculator-shell[data-look][data-theme] .command-rail {grid-template-columns:repeat(2,minmax(88px,1fr))}
+ .calculator-shell[data-look][data-theme] .command-cluster:last-child {grid-column:1/-1;border-inline-start:0;border-top:1px solid var(--command-divider)}
+}
+@media(max-width:500px){
+ .calculator-shell[data-look][data-theme] .console-chassis>.calculator-header {padding:.3rem .2rem .5rem;gap:.45rem}
+ .calculator-shell[data-look][data-theme] .calculator-brand {gap:.4rem}
+ .calculator-shell[data-look][data-theme] .calculator-display {padding:.55rem .65rem;min-height:6rem}
+ .calculator-shell[data-look][data-theme] .calculator-controls .segmented button {min-height:44px}
+ .calculator-shell[data-look][data-theme] .calculator-history header {gap:.45rem}
+}

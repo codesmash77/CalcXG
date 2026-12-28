@@ -82,7 +82,7 @@ function App() {
   useEffect(()=>{if(!resume.current)return;consumeResume();const top=resume.current.scroll;let frame=requestAnimationFrame(()=>{frame=requestAnimationFrame(()=>window.scrollTo({top:Math.min(top,Math.max(0,document.documentElement.scrollHeight-innerHeight)),behavior:'auto'}))});return()=>cancelAnimationFrame(frame)},[]);
   const [theme,setTheme]=useState(()=>{try{return resume.current?.tone||(localStorage.getItem('calcxg.theme.v1')==='light'?'light':'dark')}catch{return 'dark'}});
   const [look,setLook]=useState(()=>{try{const value=localStorage.getItem('calcxg.look.v1');return resume.current?.look||(validLook(value)?value:defaultLook)}catch{return defaultLook}});
-  const [motion,setMotion]=useState(()=>{try{const value=localStorage.getItem('calcxg.motion.v1');return resume.current?.motion||(['system','on'].includes(value)?value:'system')}catch{return 'system'}});
+  const motion='on'; // Full motion by default; existing resume schema retained.
   const [previousScene,setPreviousScene]=useState(null);
   const lookDialog=useRef(null),lookButton=useRef(null);
   const [lookPreviewOpen,setLookPreviewOpen]=useState(false);
@@ -90,20 +90,19 @@ function App() {
   function closeLookPreview(){setLookPreviewOpen(false);lookButton.current?.focus({preventScroll:true})}
   function setAppearance(nextLook,nextTone){
     if(!validLook(nextLook)||(nextTone!=='dark'&&nextTone!=='light')||(nextLook===look&&nextTone===theme))return;
-    const reduce=motion==='still'||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    setPreviousScene(reduce?null:{look,tone:theme});
+    setPreviousScene({look,tone:theme});
     setLook(nextLook);setTheme(nextTone);
     try{localStorage.setItem('calcxg.look.v1',nextLook);localStorage.setItem('calcxg.theme.v1',nextTone)}catch{/* this visit only */}
   }
   useEffect(()=>{if(!previousScene)return;const timer=setTimeout(()=>setPreviousScene(null),220);return()=>clearTimeout(timer)},[previousScene]);
   function toggleTheme(){setAppearance(look,theme==='dark'?'light':'dark')}
-  function toggleMotion(){const next=motion==='system'?'on':motion==='on'?'still':'system';setMotion(next);if(next==='still')setPreviousScene(null);try{if(next!=='still')localStorage.setItem('calcxg.motion.v1',next)}catch{/* this visit only */}}
+
   function chooseLook(next){setAppearance(next,theme);lookDialog.current?.close();lookButton.current?.focus({preventScroll:true})}
   const [motionVisible,setMotionVisible]=useState(()=>!document.hidden);
   useEffect(()=>{const sync=()=>setMotionVisible(!document.hidden);document.addEventListener('visibilitychange',sync);return()=>document.removeEventListener('visibilitychange',sync)},[]);
   const [showTop,setShowTop]=useState(false);
   useEffect(()=>{let frame=0;const measure=()=>{frame=0;setShowTop(window.scrollY>180)};const onScroll=()=>{if(!frame)frame=requestAnimationFrame(measure)};window.addEventListener('scroll',onScroll,{passive:true});measure();return()=>{window.removeEventListener('scroll',onScroll);if(frame)cancelAnimationFrame(frame)}},[]);
-  function goTop(){const reduce=motion==='still'||(motion==='system'&&window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);window.scrollTo({top:0,behavior:reduce?'auto':'smooth'})}
+  function goTop(){window.scrollTo({top:0,behavior:'smooth'})}
 
   const [showHint, setShowHint] = useState(showFirstUseHint);
   const readout = useRef(null);
@@ -249,8 +248,8 @@ function App() {
               <button type="button" ref={helpButton} className="guide-trigger command-control" aria-haspopup="dialog" title="Calculator help" onClick={openGuide}><CommandContent icon="help" caption="Help"/></button>
               <a className="history-jump command-control" href="#calculator-history" title="Jump to calculation history" onClick={()=>{if(currencyMode)setFxHistoryExpanded(true)}}><CommandContent icon="history" caption="History"/></a>
             </div>
-            <div className="command-cluster" role="group" aria-label="Motion and updates">
-              <button type="button" className="guide-trigger command-control command-motion" data-motion-state={motion} onClick={toggleMotion} aria-label={'Background motion: '+(motion==='system'?'System':motion==='on'?'On':'Paused')} title={'Background motion · '+(motion==='system'?'Device setting':motion==='on'?'On':'Paused')}><CommandContent icon="motion" caption="Motion" status/></button>
+            <div className="command-cluster" role="group" aria-label="Updates">
+
               <UpdateCenter triggerClass="guide-trigger command-control command-update" triggerContent={({waiting})=><CommandContent icon="updates" caption="Updates" status={waiting}/>} beforeReload={beforeUpdate} autoReady={!expression||isResult&&!error} prepareAutoReload={prepareAutoReload}/>
             </div>
           </nav>
@@ -376,7 +375,7 @@ function App() {
           <div><dt>Recall a calculation</dt><dd>Tap a row in <strong>History</strong> to reuse its result. History stays in this browser. <strong>Clear history</strong> removes the saved list; AC does not.</dd></div>
           <div><dt>Memory</dt><dd>M+ and M− evaluate and add or subtract the current value from memory. MR retains exact rational values; approximate memory uses the stored numeric precision. Recall into an empty display if an expression cannot safely hold the value. MC clears memory. Search history by expression or result.</dd></div>
           <div><dt>Currency converter</dt><dd>Choose Currency, enter an amount, select a source and add one or more targets. Swap any pair or remove a target. Conversion is local; the indicative provider quotes are delayed and their observation time appears for every currency. Saved quotes are labeled offline.</dd></div>
-          <div><dt>Appearance and motion</dt><dd>Open <strong>Styles</strong> to choose one of 13 visual worlds. The sun/moon control switches dark or light. Motion Auto uses full motion or gentle non-spatial pulses according to your device. On opts into full motion; Paused stops movement for this visit. Your calculation and history stay unchanged.</dd></div>
+          <div><dt>Appearance and motion</dt><dd>Open <strong>Styles</strong> to choose one of 13 visual worlds. The sun/moon control switches dark or light. Background motion runs while the workspace is visible, and pauses when the tab is hidden. Your calculation and history stay unchanged.</dd></div>
           <div><dt>Install and use offline</dt><dd>Use your browser’s Install or Add to Home Screen option if offered. Once the first online visit finishes loading, CalcXG can work offline in supported browsers.</dd></div>
         </dl>
       </dialog>

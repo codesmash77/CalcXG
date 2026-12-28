@@ -105,7 +105,7 @@ test('keypad and keyboard protect invalid repeated operators and incomplete hist
  key('Escape');['1','.','5','.'].forEach(key);expect(readout()).toHaveTextContent(/^1\.5$/);
  key('Escape');['1','E','-','2','Enter'].forEach(key);expect(readout()).toHaveTextContent(/^0\.01$/);
 });
-test('all thirteen visual styles and independent tone/motion choices preserve current calculation and history',()=>{
+test('all thirteen visual styles and independent tone choices preserve current calculation and history',()=>{
  const show=HTMLDialogElement.prototype.showModal,close=HTMLDialogElement.prototype.close;
  HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','')};
  HTMLDialogElement.prototype.close=function(){this.removeAttribute('open');this.dispatchEvent(new Event('close'))};
@@ -126,12 +126,12 @@ test('all thirteen visual styles and independent tone/motion choices preserve cu
   }
   expect(screen.getByRole('main')).toHaveAttribute('data-look','iris');
   click('Switch to light theme');expect(screen.getByRole('main')).toHaveAttribute('data-theme','light');
-  click('Background motion: System');expect(screen.getByRole('main')).toHaveAttribute('data-motion','on');
+  expect(screen.getByRole('main')).toHaveAttribute('data-motion','on');expect(screen.queryByRole('button',{name:/Background motion/})).not.toBeInTheDocument();
   first.unmount();render(<App/>);expect(screen.getByRole('main')).toHaveAttribute('data-look','iris');expect(screen.getByRole('main')).toHaveAttribute('data-theme','light');expect(screen.getByRole('main')).toHaveAttribute('data-motion','on');expect(screen.getByRole('button',{name:/Recall result 5/})).toBeInTheDocument();
  }finally{HTMLDialogElement.prototype.showModal=show;HTMLDialogElement.prototype.close=close}
 },15000);
 test('invalid stored appearance preferences safely fall back to the original default',()=>{
- localStorage.setItem('calcxg.look.v1','unknown');localStorage.setItem('calcxg.motion.v1','unknown');render(<App/>);expect(screen.getByRole('main')).toHaveAttribute('data-look','transit');expect(screen.getByRole('main')).toHaveAttribute('data-motion','system');
+ localStorage.setItem('calcxg.look.v1','unknown');localStorage.setItem('calcxg.motion.v1','unknown');render(<App/>);expect(screen.getByRole('main')).toHaveAttribute('data-look','transit');expect(screen.getByRole('main')).toHaveAttribute('data-motion','on');
 });
 
 test('presents a coherent accessible right-hand arithmetic rail without dropping any controls',()=>{
@@ -151,7 +151,7 @@ test('presents a coherent accessible right-hand arithmetic rail without dropping
  expect(screen.getByRole('button',{name:'Sine'})).toHaveClass('key--function');
 });
 
-test('groups all six command rail actions with accessible names',()=>{
+test('groups all five command rail actions with accessible names',()=>{
  render(<App/>);
  const rail=screen.getByRole('navigation',{name:'Calculator controls'});
  expect(within(rail).getByRole('group',{name:'Appearance'})).toBeInTheDocument();
@@ -159,12 +159,11 @@ test('groups all six command rail actions with accessible names',()=>{
  expect(within(rail).getByRole('button',{name:'Switch to light theme'})).toBeInTheDocument();
  expect(within(rail).getByRole('button',{name:'Help'})).toBeInTheDocument();
  expect(within(rail).getByRole('link',{name:'History'})).toHaveAttribute('href','#calculator-history');
- expect(within(rail).getByRole('button',{name:'Background motion: System'})).toBeInTheDocument();
+ expect(within(rail).queryByRole('button',{name:/Background motion/})).not.toBeInTheDocument();
  expect(within(rail).getByRole('button',{name:'Updates'})).toBeInTheDocument();
  click('Switch to light theme');
  expect(within(rail).getByRole('button',{name:'Switch to dark theme'})).toBeInTheDocument();
- click('Background motion: System');
- expect(within(rail).getByRole('button',{name:'Background motion: On'})).toBeInTheDocument();
+ expect(within(rail).queryByRole('button',{name:/Background motion/})).not.toBeInTheDocument();
 });
 
 test('Currency mode discloses saved calculator history without clearing its rows or search query', async()=>{
@@ -209,7 +208,7 @@ test('approved image previews are absent before opening Styles and unloaded when
  }finally{HTMLDialogElement.prototype.showModal=show;HTMLDialogElement.prototype.close=close}
 });
 
-test('original vector brand is live, decorative, and default visible; explicit motion pause is scoped to shell',()=>{
+test('original vector brand is live, decorative, and default visible; full motion is default and no pause control is offered',()=>{
  const {container}=render(<App/>);
  const mark=container.querySelector('svg.calculator-mark');
  expect(mark).toHaveAttribute('aria-hidden','true');
@@ -217,9 +216,8 @@ test('original vector brand is live, decorative, and default visible; explicit m
  expect(mark.querySelector('.calc-sigil-orbit')).toHaveAttribute('fill','#f0ebe1');
  expect(mark.querySelectorAll('.calc-sigil-pulse path')).toHaveLength(3);
  const shell=container.querySelector('.calculator-shell');
- expect(shell).toHaveAttribute('data-motion','system');
- click('Background motion: System');click('Background motion: On');
- expect(shell).toHaveAttribute('data-motion','still');
+ expect(shell).toHaveAttribute('data-motion','on');
+ expect(screen.queryByRole('button',{name:/Background motion/})).not.toBeInTheDocument();
 });
 
 test('compact updates open with manual details collapsed and reopen collapsed, preserving accessible status',()=>{
