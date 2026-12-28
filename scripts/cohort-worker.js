@@ -18,6 +18,9 @@ const VERSION=CACHE.slice(PREFIX.length), META='/__calcxg-transition-v1__';
 const ownWindowPath=new Set(['/','/index.html']);
 const revision=/^[a-f0-9]{12}$/;
 const badShell=()=>new Response('The verified local CalcXG release is incomplete. Copy or finish your current calculation, then reopen online.',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}});
+const fallbackPage=(status)=>new Response('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CalcXG recovery</title><main><h1>'+ (status===404?'Page not found':'CalcXG temporarily unavailable') + '</h1><p>Copy or finish any open calculation, then reconnect. Saved history has not been cleared.</p><a href="/">Open calculator</a></main></html>',{status,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; base-uri 'none'; frame-ancestors 'none'"}});
+const errorDocument=async(path,status)=>{const c=await caches.open(CACHE),r=await c.match(path);if(!r?.ok||!await verifiedResponse(path,r))return fallbackPage(status);const h=new Headers(r.headers);h.set('Content-Type','text/html; charset=utf-8');h.set('Cache-Control','no-store');for(const k of ['Content-Encoding','Content-Length','ETag','Content-Disposition'])h.delete(k);return new Response(await r.arrayBuffer(),{status,headers:h})};
+
 let transition,transitionLoading=null,transitionQueue=Promise.resolve();
 async function readCohort(name){
  try{
@@ -160,6 +163,7 @@ self.addEventListener('message',event=>{
 });
 
 // No HTML transformation accepted unless independently pinned.
+const recoveryPath=path=>/^\/(?:403|404|500|502|503|504|maintenance|offline)\.html$/.test(path);
 const anchor='<meta charset="UTF-8" />\n';
 const netlifyNote=__CALC_NETLIFY_NOTE__;
 async function digest(bytes){const out=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));return 'sha256-'+btoa(String.fromCharCode(...out));}
@@ -167,7 +171,7 @@ async function verifiedResponse(path,response){
  if(!response||!response.ok)return false;
  const bytes=await response.clone().arrayBuffer();if(bytes.byteLength>(path==='/index.html'?256*1024:32*1024*1024))return false;
  let hash=await digest(bytes);
- if(path==='/index.html'&&hash!==INTEGRITY[path]&&netlifyNote&&bytes.byteLength<=256*1024){
+ if((path==='/index.html'||recoveryPath(path))&&hash!==INTEGRITY[path]&&netlifyNote&&bytes.byteLength<=256*1024){
   const html=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes),marker=anchor+netlifyNote,idx=html.indexOf(marker);
   if(idx>=0&&idx<256&&html.lastIndexOf(marker)===idx){const cut=idx+anchor.length;hash=await digest(new TextEncoder().encode(html.slice(0,cut)+html.slice(cut+netlifyNote.length)));}
  }
@@ -176,9 +180,10 @@ async function verifiedResponse(path,response){
 async function verifyInstalledShell(){
  const c=await caches.open(CACHE);for(let i=0;i<SHELL.length;i+=4)if(!(await Promise.all(SHELL.slice(i,i+4).map(async path=>verifiedResponse(path,await c.match(path))))).every(Boolean))return false;return (await c.match(DEFERRED_META))?.text().then(raw=>raw===JSON.stringify(DEFERRED))??false;
 }
-async function verifiedPage(){
- const response=await fetch(new Request('/index.html',{cache:'reload',credentials:'omit',redirect:'error'}));
- if(!response.ok||!/^text\/html(?:;|$)/i.test(response.headers.get('Content-Type')??'')||!await verifiedResponse('/index.html',response))throw Error('HTML integrity check failed');
+async function verifiedPage(path='/index.html'){
+ if(path!=='/index.html'&&!recoveryPath(path))throw Error('Invalid recovery document path');
+ const response=await fetch(new Request(path,{cache:'reload',credentials:'omit',redirect:'error'}));
+ if(!response.ok||!/^text\/html(?:;|$)/i.test(response.headers.get('Content-Type')??'')||!await verifiedResponse(path,response))throw Error('HTML integrity check failed');
  return response;
 }
 
@@ -193,8 +198,9 @@ self.addEventListener("install", event => event.waitUntil((async()=>{
  const cache=await caches.open(CACHE);
  try{
   const page=await verifiedPage();
-  await cache.addAll(SHELL.filter(p=>p!=='/index.html').map(path=>new Request(path,{cache:'reload',credentials:'omit',redirect:'error',integrity:INTEGRITY[path]})));
+  await cache.addAll(SHELL.filter(p=>p!=='/index.html'&&!recoveryPath(p)).map(path=>new Request(path,{cache:'reload',credentials:'omit',redirect:'error',integrity:INTEGRITY[path]})));
   await cache.put('/index.html',page);
+  for(const path of SHELL.filter(recoveryPath))await cache.put(path,await verifiedPage(path));
   await cache.put(DEFERRED_META,new Response(JSON.stringify(DEFERRED),{headers:{'Content-Type':'application/json'}}));
   await cache.put(INSTALL_PRIOR,new Response(JSON.stringify({build:VERSION,prior}),{headers:{'Content-Type':'application/json'}}));
  }catch(error){await caches.delete(CACHE);throw error;}
@@ -254,9 +260,12 @@ self.addEventListener("fetch", event => {
  const request=event.request,url=new URL(request.url);
  if(request.method!=='GET'||url.origin!==self.location.origin||request.headers.has('Range'))return;
  // Release descriptor and operational APIs are always network-only.
- if(url.pathname==='/version.json'||url.pathname==='/service-worker.js'||url.pathname.startsWith('/.netlify/')||url.pathname.startsWith('/api/'))return;
- const navigate=request.mode==='navigate'&&appRoute(url.pathname);
+ if(url.pathname==='/version.json'||url.pathname==='/service-worker.js'||url.pathname==='/.netlify'||url.pathname.startsWith('/.netlify/')||url.pathname==='/api'||url.pathname.startsWith('/api/'))return;
+ const document=request.mode==='navigate';if(document&&url.pathname.startsWith(BRIDGE_SCOPE))return;
+ const navigate=document&&appRoute(url.pathname);
  const path=navigate?'/index.html':url.pathname;
+ if(document&&!navigate&&!assets.has(path)&&!deferredPath(path)){event.respondWith((async()=>{const x=await loadTransition();if(x?.phase==='invalid'||x?.phase==='pending')return fallbackPage(503);if(x?.phase==='active'&&!await markNewClient(event.resultingClientId))return fallbackPage(503);return errorDocument('/404.html',404)})());return;}
+ const recoveryDocument=document&&/^\/(?:403|404|500|502|503|504|maintenance|offline)\.html$/.test(path);
  if(!navigate&&deferredPath(path)){
   event.respondWith((async()=>{
    const x=await loadTransition();
@@ -282,13 +291,13 @@ self.addEventListener("fetch", event => {
  }
  event.respondWith((async()=>{
   const x=await loadTransition();
-  if(x?.phase==='invalid'||x?.phase==='pending')return badShell();
-  if(!x)return (await caches.open(CACHE)).match(path).then(r=>r||badShell());
-  const useNew=navigate?await markNewClient(event.resultingClientId):x.newClients.includes(event.clientId);
+  if(x?.phase==='invalid'||x?.phase==='pending')return document?fallbackPage(503):badShell();
+  if(!x)return (await caches.open(CACHE)).match(path).then(r=>r||(document?fallbackPage(503):badShell()));
+  const useNew=navigate||recoveryDocument?await markNewClient(event.resultingClientId):x.newClients.includes(event.clientId);
   // Do not fall back across immutable generations, even for missing bytes.
-  if(useNew)return (await caches.open(CACHE)).match(path).then(r=>r||badShell());
+  if(useNew)return (await caches.open(CACHE)).match(path).then(r=>r||(document?fallbackPage(503):badShell()));
   const oldName=await resolveLegacy(x.previous,event.clientId);
   if(!oldName)return badShell();
-  return (await caches.open(oldName)).match(path).then(r=>r||badShell());
+  return (await caches.open(oldName)).match(path).then(r=>r||(document?fallbackPage(503):badShell()));
  })());
 });
