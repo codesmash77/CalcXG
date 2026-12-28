@@ -8,6 +8,7 @@ import './Themes.css';
 import './ApprovedConsole.css';
 import './ReadableContrast.css';
 import './SingleLineResult.css';
+import './PrecisionStudio.css';
 import {resultSizeTier,scrollResultKeys,useSingleLineResult} from './singleLineResult';
 import {themes, validLook, defaultLook, themeFor, themePreview} from './themes';
 import {ThemeScene} from './ThemeScene';
@@ -54,6 +55,8 @@ function keyAction(event) {
   return undefined;
 }
 
+function keyToken(type,value) { return type === 'input' ? `input:${value}` : type; }
+
 function KeyGrid({ keys, label, dispatch, kind = 'basic' }) {
   return (
     <div className={'key-grid key-grid--'+kind} role="group" aria-label={label}>
@@ -61,6 +64,7 @@ function KeyGrid({ keys, label, dispatch, kind = 'basic' }) {
         const role = type === 'evaluate' ? 'equals' : kind === 'scientific' ? 'function' : /^[0-9.]$/.test(caption) ? 'number' : /^[÷×−+]$/.test(caption) ? 'binary' : 'utility';
         return (
           <button type="button" key={caption} aria-label={name}
+            data-key-token={keyToken(type,value)}
             className={'key key--'+role+(['function','binary','utility'].includes(role)?' key--operator':'')}
             onClick={() => dispatch({ type, value })}>{caption}</button>
         );
@@ -211,19 +215,28 @@ function App() {
   },[staleHistory]);
 
   useEffect(() => {
+    let feedback=null, feedbackTimer;
+    function clearFeedback(){clearTimeout(feedbackTimer);feedback?.removeAttribute('data-key-feedback');feedback=null;}
+    function flashAcceptedKey(action){
+      clearFeedback();
+      const token=keyToken(action.type,action.value);
+      feedback=Array.from(document.querySelectorAll('.calculator .key[data-key-token]')).find(el=>el.dataset.keyToken===token);
+      if(feedback){feedback.setAttribute('data-key-feedback','true');feedbackTimer=setTimeout(clearFeedback,160);}
+    }
     function handleKey(event) {
       if (currencyMode || document.querySelector('dialog[open]')) return;
       const action = keyAction(event);
       if (action) {
         event.preventDefault();
         dispatch(action);
+        flashAcceptedKey(action);
         if (action.type === 'input' && event.target.closest?.('button, summary, a')) {
           readout.current?.focus({ preventScroll: true });
         }
       }
     }
     window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
+    return () => {window.removeEventListener('keydown', handleKey);clearFeedback();};
   }, [currencyMode]);
 
   return (
@@ -319,7 +332,7 @@ function App() {
         </div>}
         <KeyGrid keys={keypad} label="Calculator keypad" dispatch={dispatch} />
         </div>
-        <p className="calculator-help"><kbd>Enter</kbd> solve <kbd>Backspace</kbd> edit <kbd>Esc</kbd> clear</p>
+        <p className="calculator-help"><span><kbd>Enter</kbd> solve</span><span><kbd>Backspace</kbd> edit</span><span><kbd>Esc</kbd> clear</span></p>
         </>}
       </section>
       <section className="calculator-history" data-fx-collapsed={currencyMode&&!fxHistoryExpanded?'true':'false'} id="calculator-history" tabIndex={-1} aria-labelledby="history-title">
@@ -327,6 +340,15 @@ function App() {
           <h2 id="history-title">{currencyMode?'Calculator history':'History'}</h2>
           {currencyMode?<button type="button" className="history-disclosure" aria-expanded={fxHistoryExpanded} aria-controls="calculator-history-body" onClick={()=>setFxHistoryExpanded(v=>!v)}>{fxHistoryExpanded?'Hide':'Show'} history <span className="history-count">{history.length}</span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 9 6 6 6-6"/></svg></button>:<button type="button" className="history-clear" disabled={!history.length} onClick={() => dispatch({ type: 'clearHistory' })}>Clear history</button>}
         </header>
+        <div className="precision-engraving" aria-hidden="true">
+          <strong>Precision atelier</strong>
+          <svg viewBox="0 0 176 40" fill="none" focusable="false">
+            <path d="M2 20h38m-19-9v18M48 5h12l-8 15 8 15H48M70 29l8-18 9 18m-16-5h15" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" opacity=".75"/>
+            <g className="precision-orbit"><ellipse cx="113" cy="20" rx="22" ry="12" transform="rotate(35 113 20)" stroke="currentColor" strokeWidth=".9"/><ellipse cx="113" cy="20" rx="22" ry="12" transform="rotate(-35 113 20)" stroke="currentColor" strokeWidth=".9"/><circle cx="113" cy="20" r="3" fill="currentColor"/></g>
+            <path d="M141 10h34m-33 20h33M150 14v12m8-12v12m8-12v12" stroke="currentColor" strokeWidth=".9" opacity=".4"/>
+            <path className="precision-sweep" d="M140 20h35" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"/>
+          </svg>
+        </div>
         <div className="calculator-history-body" id="calculator-history-body" hidden={currencyMode&&!fxHistoryExpanded}>
         {currencyMode&&<button type="button" className="history-clear" disabled={!history.length} onClick={() => dispatch({ type: 'clearHistory' })}>Clear history</button>}
         <label className="history-search"><span>Search history</span><input type="search" value={historyQuery} maxLength={160} placeholder="Expression or result" onChange={e=>setHistoryQuery(e.target.value)}/></label>

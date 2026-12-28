@@ -240,3 +240,7 @@ test('compact updates open with manual details collapsed and reopen collapsed, p
   expect(manual).not.toHaveAttribute('open');
  }finally{HTMLDialogElement.prototype.showModal=show;HTMLDialogElement.prototype.close=close}
 });
+
+ test('accepted physical keys provide truthful and transient keycap feedback without changing history input',async()=>{
+ render(<App/>);key('1');expect(screen.getByRole('button',{name:'1',exact:true})).toHaveAttribute('data-key-feedback','true');key('/');expect(screen.getByRole('button',{name:'1',exact:true})).not.toHaveAttribute('data-key-feedback');expect(screen.getByRole('button',{name:'Divide'})).toHaveAttribute('data-key-feedback','true');key('3');key('=');expect(screen.getByRole('button',{name:'Equals'})).toHaveAttribute('data-key-feedback','true');key('*');key('3');key('=');expect(readout()).toHaveTextContent(/^1$/);await new Promise(resolve=>setTimeout(resolve,200));expect(screen.getByRole('button',{name:'Equals'})).not.toHaveAttribute('data-key-feedback');fireEvent.keyDown(screen.getByRole('searchbox'),{key:'7'});expect(screen.getByRole('button',{name:'7',exact:true})).not.toHaveAttribute('data-key-feedback');expect(readout()).toHaveTextContent(/^1$/);
+ });

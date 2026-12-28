@@ -1,0 +1,67 @@
+/* Precision atelier: engraved instrument casework, shallow tactile key caps
+   and a nonnumeric equation plate. Every actual value, result and control
+   keeps its existing typography, geometry, DOM and event semantics. */
+.calculator-shell[data-look][data-theme] .console-chassis{
+  box-shadow:0 24px 60px #0007,0 0 0 1px color-mix(in srgb,var(--look-bg) 76%,#000),inset 0 1px 0 color-mix(in srgb,var(--look-edge) 56%,#fff),inset 0 -2px 0 color-mix(in srgb,var(--look-edge) 68%,#000);
+}
+.calculator-shell[data-look][data-theme] .console-chassis>.calculator,
+.calculator-shell[data-look][data-theme] .console-chassis>.calculator-history{
+  box-shadow:0 5px 22px -18px #0009,inset 0 1px 0 color-mix(in srgb,var(--look-edge) 68%,#fff);
+}
+.calculator-shell[data-look][data-theme] .calculator-header{position:relative;isolation:isolate}
+.calculator-shell[data-look][data-theme] .calculator-header::after{content:"";position:absolute;inset:auto 1.1rem -1px;block-size:1px;background:linear-gradient(90deg,transparent,var(--look-accent) 17%,var(--look-secondary) 66%,transparent);opacity:.65;pointer-events:none}
+.calculator-shell[data-look][data-theme] .calculator-brand{min-width:0}
+.calculator-shell[data-look][data-theme] .calculator-eyebrow{font-size:.65rem;letter-spacing:.15em}
+.calculator-shell[data-look][data-theme] .calculator-display{
+  box-shadow:inset 0 0 0 1px var(--look-edge),inset 0 2px 8px #0003,0 3px 9px -7px #0008;
+}
+/* The instrument's actual unit and expression label stay contrast-correct.
+   The distinctive case rail is decorative and does not move the readout. */
+.calculator-shell[data-look][data-theme] .readout-label{border-bottom:1px solid color-mix(in srgb,var(--look-read-ink,var(--look-ink)) 24%,transparent);padding-bottom:.22rem}
+.calculator-shell[data-look][data-theme] .calculator-readout,
+.calculator-shell[data-look][data-theme] .actual-equation,
+.calculator-shell[data-look][data-theme] .memory-value,
+.calculator-shell[data-look][data-theme] .history-item strong{font-variant-numeric:tabular-nums lining-nums}
+.calculator-shell[data-look][data-theme] .key{
+  transition:box-shadow 125ms ease,transform 125ms ease,border-color 125ms ease;
+}
+.calculator-shell[data-look][data-theme] .key--number:not(.key--equals):not(.key--operator),
+.calculator-shell[data-look][data-theme] .key--binary,
+.calculator-shell[data-look][data-theme] .key--utility,
+.calculator-shell[data-look][data-theme] .key--function{
+  background-image:linear-gradient(165deg,#fff2,transparent 22%,transparent 78%,#0001);
+  box-shadow:inset 0 1px 0 #ffffff33,inset 0 -2px 0 #0002,0 2px 0 color-mix(in srgb,var(--look-bg) 82%,#000),0 5px 9px -7px #000b;
+}
+.calculator-shell[data-look][data-theme="light"] :is(.key--number:not(.key--equals):not(.key--operator),.key--binary,.key--utility,.key--function){
+  box-shadow:inset 0 1px 0 #fff,inset 0 -1px 0 #0001,0 2px 0 color-mix(in srgb,var(--look-edge) 76%,#000);
+}
+.calculator-shell[data-look][data-theme] .key--equals{
+  box-shadow:inset 0 1px 0 #ffffff66,inset 0 -2px 0 #0002,0 2px 0 color-mix(in srgb,var(--look-eq) 70%,#000),0 5px 11px -8px #000a;
+}
+.calculator-shell[data-look][data-theme] .key:active{transform:translateY(2px);box-shadow:inset 0 1px 4px #0004}
+.calculator-shell[data-look][data-theme] .key:focus-visible{outline-offset:3px;z-index:1}
+@media(hover:hover){.calculator-shell[data-look][data-theme] .key:not(:active):not([data-key-feedback="true"]):hover{border-color:var(--look-accent);transform:translateY(-1px)}}
+.calculator-shell[data-look][data-theme] .memory-bank{border-color:var(--look-edge);background-image:linear-gradient(180deg,#ffffff07,transparent 60%)}
+.calculator-shell[data-look][data-theme] .history-search input{box-shadow:inset 0 1px 3px #0001}
+.calculator-shell[data-look][data-theme] .calculator-history>header{position:relative;border-bottom:1px solid var(--look-edge);padding-bottom:.45rem}
+.calculator-shell[data-look][data-theme] .calculator-history>header h2{letter-spacing:.02em}
+.calculator-shell[data-look][data-theme] .precision-engraving{position:relative;margin:.35rem 0 .1rem;overflow:hidden;isolation:isolate;height:3.05rem;display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:0 .7rem;border:1px solid var(--look-edge);border-radius:var(--read-radius,8px);color:var(--look-ink);background:color-mix(in srgb,var(--look-panel) 91%,var(--look-accent));pointer-events:none;user-select:none}
+.precision-engraving strong{font:650 .62rem "Calc Saira",sans-serif;letter-spacing:.19em;text-transform:uppercase;white-space:nowrap}
+.precision-engraving svg{height:2.45rem;max-width:50%;width:10.5rem;flex:none;color:var(--look-accent);overflow:visible}
+.precision-engraving .precision-orbit{transform-box:fill-box;transform-origin:center;animation:precision-orbit 18s linear infinite}
+.precision-engraving .precision-sweep{animation:precision-sweep 5.5s ease-in-out infinite alternate}
+@keyframes precision-orbit{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+@keyframes precision-sweep{from{opacity:.25;transform:translateX(-3px)}to{opacity:.85;transform:translateX(3px)}}
+.calculator-shell[data-motion-visible="false"] .precision-engraving :is(.precision-orbit,.precision-sweep){animation-play-state:paused}
+@media(max-width:820px){.calculator-shell[data-look][data-theme] .precision-engraving{height:2.6rem;margin:.15rem 0;display:none}}
+@media(max-width:480px){
+ .calculator-shell[data-look][data-theme] .console-chassis{box-shadow:0 11px 24px #0005,inset 0 1px 0 color-mix(in srgb,var(--look-edge) 56%,#fff)}
+ .calculator-shell[data-look][data-theme] .calculator-eyebrow{letter-spacing:.09em}
+}
+
+/* Keyboard feedback is tied only to a real accepted keypad action. */
+.calculator-shell[data-look][data-theme] .key[data-key-feedback="true"]{transform:translateY(2px);box-shadow:inset 0 1px 4px #0004,inset 0 0 0 2px var(--look-accent);border-color:var(--look-accent);transition-duration:45ms}
+.calculator-shell[data-look][data-theme] .calculator-help kbd{border:1px solid var(--look-edge);border-bottom-width:2px;border-radius:4px;padding:.13rem .31rem;font-variant-numeric:tabular-nums;box-shadow:inset 0 1px 0 #fff1}
+.calculator-shell[data-look][data-theme] .history-item{transition:box-shadow 135ms ease,border-color 135ms ease}
+.calculator-shell[data-look][data-theme] .history-item:active{box-shadow:inset 0 1px 4px #0003}
+.calculator-shell[data-look][data-theme] .calculator-help>span{display:inline-flex;align-items:center;gap:.25rem;white-space:nowrap}

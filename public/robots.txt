@@ -1,3 +1,4 @@
-# https://www.robotstxt.org/robotstxt.html
 User-agent: *
-Disallow:
+Disallow: /recovery-doc/
+Disallow: /update-handoff/
+Sitemap: https://calcxg.netlify.app/sitemap.xml
