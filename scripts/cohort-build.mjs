@@ -7,6 +7,8 @@ const handoffPaths=['/update-handoff/v1/shell.txt','/update-handoff/v1/bridge.js
 const handoffIntegrity=Object.fromEntries(handoffPaths.map(path=>[path,'sha256-'+createHash('sha256').update(readFileSync('build'+path)).digest('base64')]));
 const handoffId=createHash('sha256').update(JSON.stringify(handoffIntegrity)).update(readFileSync('scripts/handoff-worker.js')).digest('hex').slice(0,12);
 writeFileSync('build/update-handoff/v1/sw.js',readFileSync('scripts/handoff-worker.js','utf8').replace('__CALC_HANDOFF_ID__',JSON.stringify(handoffId)).replace('__CALC_HANDOFF_FILES__',JSON.stringify(handoffIntegrity)));
+const recoveryCodes=['403','404','500','502','503','504','maintenance','offline'];
+const recoveryHtml=new Set(recoveryCodes.map(code=>'/'+code+'.html'));
 const paths=[];
 function walk(dir){
  for(const entry of readdirSync(dir,{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name,'en'))){
@@ -15,6 +17,7 @@ function walk(dir){
   else if(entry.isFile()){
    const rel=path.slice('build'.length);
    if(/^\/workbox-.*\.js$/.test(rel)){unlinkSync(path);continue;}
+   if(recoveryHtml.has(rel))continue;
    if(['/service-worker.js','/service-worker.mjs','/version.json','/_headers'].includes(rel))continue;
    if(!/^\/[a-zA-Z0-9_./-]+$/.test(rel))throw Error('Unexpected static asset: '+rel);
    paths.push(rel);
