@@ -10,7 +10,7 @@ test('footer links public creator and offers accurate, keyboard focus-restoring 
  HTMLDialogElement.prototype.close=function(){this.removeAttribute('open');this.dispatchEvent(new Event('close'))};
  try{
   render(<SiteFooter/>);
-  expect(screen.getByText('© 2026')).toBeInTheDocument();
+  expect(screen.queryByText('© 2026')).not.toBeInTheDocument();
   const creator=screen.getByRole('link',{name:'codesmash77'});expect(creator).toHaveAttribute('href','https://github.com/codesmash77');expect(creator).toHaveAttribute('rel','noopener noreferrer');
   const privacy=screen.getByRole('button',{name:'Privacy'});fireEvent.click(privacy);
   let d=screen.getByRole('dialog',{name:'Privacy'});expect(within(d).getByText(/Your amount and target list are calculated locally/)).toBeInTheDocument();

@@ -230,3 +230,12 @@
  .calculator-shell[data-look][data-theme] .calculator-controls .segmented button {min-height:44px}
  .calculator-shell[data-look][data-theme] .calculator-history header {gap:.45rem}
 }
+
+/* The medium dual-panel chassis cannot always fit a narrow, separately
+   bordered scientific bank next to a basic keypad. Keep each original key
+   at least 44 CSS pixels wide: stack both banks in this range, while retaining
+   the wide-desktop side-by-side and the existing small-screen arrangement. */
+@media (min-width:821px) and (max-width:1149px) {
+ .calculator-shell:is([data-look="arcade"],[data-look="scroll"])[data-theme][data-scientific="true"] .calc-input-banks{grid-template-columns:minmax(0,1fr)}
+ .calculator-shell:is([data-look="arcade"],[data-look="scroll"])[data-theme][data-scientific="true"] .calc-functions .key-grid{grid-template-columns:repeat(4,minmax(44px,1fr))}
+}
