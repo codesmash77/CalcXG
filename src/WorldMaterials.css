@@ -1,0 +1,116 @@
+/* Instruments of Thirteen Worlds: actual existing art, distinct casework and
+   a panoramic right-side picker. Paint only on functional controls: never clip
+   a key's hit region, change type size or alter the proven keypad layout. */
+.calculator-shell[data-look][data-theme] {
+ --world-metal:var(--look-edge);--world-shine:var(--look-secondary);
+ --world-housing:color-mix(in srgb,var(--look-panel) 90%,transparent);
+ --world-surface:linear-gradient(152deg,color-mix(in srgb,var(--look-secondary) 14%,transparent),transparent 48%);
+ --world-key-face:linear-gradient(160deg,#ffffff17,transparent 42%,#00000020);
+ --world-key-edge:var(--look-edge);--world-key-ink:var(--look-ink);--world-key-base:var(--look-key);
+ --world-key-corners:7px;--world-key-detail:0 1px 0 #ffffff35 inset,0 -2px 1px #0005 inset;
+ --world-rail:linear-gradient(90deg,transparent,var(--world-metal),transparent);
+}
+.calculator-shell[data-look="transit"][data-theme]{--world-metal:#599bb0;--world-shine:#a4f4fa;--world-key-corners:5px 11px 7px 5px;--world-key-face:linear-gradient(145deg,#c0edff27,transparent 55%),repeating-linear-gradient(0deg,#ffffff08 0 1px,transparent 1px 5px);--world-surface:linear-gradient(135deg,#69cfe42c,transparent 38%,#07172344)}
+.calculator-shell[data-look="tactical"][data-theme]{--world-metal:#4d9094;--world-shine:#5de8de;--world-key-corners:2px 8px 2px 8px;--world-key-face:linear-gradient(134deg,#64faff25 0 7%,transparent 8% 91%,#64faff24 92%);--world-rail:repeating-linear-gradient(90deg,transparent 0 11px,var(--world-metal) 12px 20px,transparent 21px 25px)}
+.calculator-shell[data-look="street"][data-theme]{--world-metal:#b3a34e;--world-shine:#f0cb51;--world-key-corners:2px;--world-key-face:linear-gradient(100deg,#ffe26822 0 5%,transparent 5% 95%,#ffe26822 95%);--world-surface:repeating-linear-gradient(135deg,#e6bc3725 0 6px,transparent 6px 20px);--world-rail:repeating-linear-gradient(120deg,#c5a33c 0 12px,#121318 13px 25px)}
+.calculator-shell[data-look="mechanical"][data-theme]{--world-metal:#9ca6ad;--world-shine:#dce4e7;--world-key-corners:5px;--world-key-face:repeating-linear-gradient(0deg,#ffffff12 0 1px,transparent 1px 3px),linear-gradient(175deg,#f3f7fa24,transparent 40%,#0007);--world-key-detail:inset 0 2px 0 #ffffff50,inset 0 -3px 0 #0008,0 1px 1px #0005;--world-surface:repeating-linear-gradient(105deg,#b5bcc51a 0 1px,transparent 1px 5px)}
+.calculator-shell[data-look="arcade"][data-theme]{--world-metal:#a47ce6;--world-shine:#bcff6b;--world-key-corners:10px 3px 10px 3px;--world-key-face:linear-gradient(150deg,#9c6bff35,transparent 38%,#91e45413);--world-key-detail:inset 0 0 0 1px #a777ff32,0 2px 3px #0007;--world-rail:linear-gradient(90deg,#9f5cff,transparent 35% 65%,#baff65)}
+.calculator-shell[data-look="crystal"][data-theme]{--world-metal:#86c5fc;--world-shine:#dceeff;--world-key-corners:13px 4px 13px 4px;--world-key-base:#d6eaff;--world-key-ink:#132d4d;--world-key-edge:#92bde8;--world-key-face:linear-gradient(145deg,#fff 0 8%,#d3ebff 9% 45%,#9fc8ec 46% 67%,#d8edff 68%);--world-key-detail:inset 0 0 0 2px #ffffff89,inset 0 -3px 0 #4d84c46b,0 2px 5px #071e5b80;--world-surface:linear-gradient(145deg,#b5e8ff5c 0 7%,transparent 7% 90%,#c5edff53 90%),linear-gradient(35deg,#498bdd44,transparent 36% 69%,#91d3ff48);--world-rail:linear-gradient(90deg,#bdefff,#457ecd,#e0f6ff,#518adc,#bdefff)}
+.calculator-shell[data-look="amber"][data-theme]{--world-metal:#c39652;--world-shine:#ffd287;--world-key-corners:9px;--world-key-face:linear-gradient(176deg,#ffdd831e,transparent 52%,#27170030),repeating-linear-gradient(0deg,#a56d2913 0 1px,transparent 1px 5px);--world-key-detail:inset 0 1px 0 #f4c47166,inset 0 -3px 0 #43260787}
+.calculator-shell[data-look="runeglass"][data-theme]{--world-metal:#8aab83;--world-shine:#e0c99b;--world-key-corners:12px 5px 12px 5px;--world-key-face:radial-gradient(ellipse at 10% 0%,#d4e4b229,transparent 57%),linear-gradient(0deg,#05251c31,transparent);--world-surface:radial-gradient(ellipse at 10% 10%,#b8cdaa36,transparent 42%),radial-gradient(ellipse at 85% 90%,#dec28533,transparent 49%);--world-rail:linear-gradient(90deg,#9bbb90,transparent 36%,#d0b980 50%,transparent 64%,#9bbb90)}
+.calculator-shell[data-look="infinity"][data-theme]{--world-metal:#6389d1;--world-shine:#9ec4ff;--world-key-corners:18px 5px 18px 5px;--world-key-face:linear-gradient(130deg,#70adff2a,transparent 43%,#f17f9b20);--world-surface:linear-gradient(120deg,#4f91f347,transparent 43%,#e4558138);--world-rail:linear-gradient(90deg,#5f9bfc,transparent 44%,#ed6483)}
+.calculator-shell[data-look="eclipse"][data-theme]{--world-metal:#9a9296;--world-shine:#e8c1c5;--world-key-corners:4px 13px 4px 13px;--world-key-base:#e1dcd2;--world-key-edge:#b4a8a4;--world-key-ink:#282227;--world-key-face:linear-gradient(145deg,#f7f1e7 0 8%,#dcd7cf 9% 67%,#c4bab4 68% 93%,#f0e4d9 94%);--world-key-detail:inset 0 1px 0 #fff,inset 0 -2px 0 #72636680,0 2px 3px #09080b70;--world-surface:linear-gradient(135deg,#d1c9d441 0 6%,transparent 6.6% 90%,#e43b583b 90.8%),repeating-linear-gradient(130deg,#d8d0d80e 0 1px,transparent 1px 8px);--world-rail:linear-gradient(90deg,#8d182b,#fb5c72,transparent 36% 66%,#f48b9a,#861324)}
+.calculator-shell[data-look="scroll"][data-theme]{--world-metal:#c49254;--world-shine:#edca8b;--world-key-corners:5px 11px 5px 11px;--world-key-base:#e3c18e;--world-key-ink:#382815;--world-key-edge:#9d6b37;--world-key-face:repeating-linear-gradient(109deg,#b77f4114 0 1px,transparent 1px 6px),linear-gradient(150deg,#f7dfad,#e7c893 62%,#cfa66c);--world-key-detail:inset 0 2px 0 #fff1c9,inset 0 -3px 0 #75492365,0 2px 4px #25100085;--world-surface:linear-gradient(90deg,#a75a1559,transparent 6% 94%,#a75a1559),repeating-linear-gradient(91deg,#e3a55718 0 1px,transparent 1px 9px);--world-rail:linear-gradient(90deg,#6a391a,#f6c67d,#8e5b30,#f6c67d,#6a391a)}
+.calculator-shell[data-look="storm"][data-theme]{--world-metal:#bb7891;--world-shine:#ffc1d2;--world-key-corners:4px 14px 14px 4px;--world-key-face:linear-gradient(145deg,#ff81aa27,transparent 46%,#571e3a32);--world-surface:linear-gradient(150deg,#e798b837,transparent 38%,#7a214324);--world-rail:linear-gradient(90deg,#7b2a4a,#e8b0c8,transparent,#d65985)}
+.calculator-shell[data-look="iris"][data-theme]{--world-metal:#c77e94;--world-shine:#ffe5ec;--world-key-corners:14px 5px;--world-key-face:radial-gradient(ellipse at 50% 0%,#f597b82c,transparent 64%),linear-gradient(0deg,#4920383d,transparent);--world-surface:radial-gradient(ellipse at 85% 15%,#b82f5a42,transparent 38%),linear-gradient(133deg,#e5a9bf2d,transparent 48%);--world-rail:linear-gradient(90deg,#d04a79,transparent 20%,#f1a3b9 50%,transparent 80%,#d04a79)}
+/* Transparent case edges deliberately reveal the already-loaded local scene.
+   The workspace panels/readout retain their existing contrast-safe surface. */
+.calculator-shell[data-look][data-theme] .console-chassis{
+ background-color:var(--world-housing);background-image:var(--world-surface);
+ border-color:var(--world-metal);
+ box-shadow:0 18px 42px #0007,0 0 0 1px color-mix(in srgb,var(--world-metal) 75%,#12141a),0 0 0 3px color-mix(in srgb,var(--world-metal) 25%,transparent),inset 0 2px 0 color-mix(in srgb,var(--world-shine) 60%,transparent);
+}
+.calculator-shell[data-look][data-theme] .console-chassis>.calculator-header{
+ background-color:color-mix(in srgb,var(--look-panel) 86%,transparent);
+ border-bottom-color:var(--world-metal);box-shadow:0 1px 0 color-mix(in srgb,var(--world-shine) 70%,transparent);
+}
+.calculator-shell[data-look][data-theme] .console-chassis>.calculator,
+.calculator-shell[data-look][data-theme] .console-chassis>.calculator-history{
+ background-color:color-mix(in srgb,var(--look-panel) 97%,transparent);border-color:var(--world-metal);
+ box-shadow:0 2px 7px #0004,inset 0 0 0 1px color-mix(in srgb,var(--world-metal) 35%,transparent),inset 0 2px 0 color-mix(in srgb,var(--world-shine) 26%,transparent);
+}
+.calculator-shell[data-look][data-theme] .calculator-display{border-color:var(--world-metal);box-shadow:inset 0 3px 12px #0005,inset 0 0 0 1px var(--world-metal),0 1px 0 color-mix(in srgb,var(--world-shine) 50%,transparent)}
+/* The actual button remains rectangular in its layout and hit-test geometry;
+   visible bevels/corners are native CSS paint, not pointer-event masks. */
+.calculator-shell[data-look][data-theme] .key:is(.key--number:not(.key--equals):not(.key--operator),.key--utility,.key--function){
+ color:var(--world-key-ink);background-color:var(--world-key-base);background-image:var(--world-key-face);
+ border-color:var(--world-key-edge);border-radius:var(--world-key-corners);box-shadow:var(--world-key-detail);
+}
+.calculator-shell[data-look][data-theme] .key.key--binary{
+ border-radius:var(--world-key-corners);border-color:var(--world-key-edge);background-image:var(--world-key-face);box-shadow:var(--world-key-detail);
+}
+.calculator-shell[data-look][data-theme] .key.key--equals{
+ border-radius:var(--world-key-corners);
+ border-color:color-mix(in srgb,var(--look-eq) 65%,var(--world-shine));box-shadow:inset 0 1px 0 #ffffff88,inset 0 -2px 0 #0005,0 0 10px color-mix(in srgb,var(--look-eq) 30%,transparent);
+}
+.calculator-shell[data-look][data-theme] .key:focus-visible{outline:2px solid var(--look-accent);outline-offset:2px}
+.calculator-shell[data-look][data-theme] .theme-instrument{border-color:var(--world-metal);box-shadow:inset 0 0 0 1px var(--world-metal);background-size:100% 100%,cover}
+.calculator-shell[data-look][data-theme] .theme-instrument figcaption{border-top:1px solid var(--world-metal)}
+/* Three fully art-directed exemplars with their original scenic backdrops. */
+.calculator-shell[data-look="eclipse"][data-theme="dark"]{--world-housing:color-mix(in srgb,#151318 70%,transparent)}
+.calculator-shell[data-look="eclipse"][data-theme="dark"] .console-chassis>.calculator,
+.calculator-shell[data-look="eclipse"][data-theme="dark"] .console-chassis>.calculator-history{background-color:#15131aeb}
+.calculator-shell[data-look="eclipse"][data-theme] .key.key--binary{background-color:var(--world-key-base);color:var(--world-key-ink)}
+.calculator-shell[data-look="eclipse"][data-theme="dark"] .key.key--equals{background-color:#a51735;color:white}
+.calculator-shell[data-look="eclipse"][data-theme] .console-chassis::before{content:"";position:absolute;pointer-events:none;inset:3px;background:linear-gradient(145deg,#a9a1a0 0 13%,transparent 14% 86%,#bb324a 87%);clip-path:polygon(0 0,23% 0,0 22%,0 0,100% 100%,77% 100%,100% 78%,100% 100%);opacity:.55;z-index:-1}
+.calculator-shell[data-look="crystal"][data-theme="dark"]{--world-housing:color-mix(in srgb,#112a47 70%,transparent)}
+.calculator-shell[data-look="crystal"][data-theme="dark"] .console-chassis>.calculator,
+.calculator-shell[data-look="crystal"][data-theme="dark"] .console-chassis>.calculator-history{background-color:#142b43ee}
+.calculator-shell[data-look="crystal"][data-theme] .console-chassis{border-color:#97c9f3;box-shadow:0 0 0 1px #d4ecff,0 0 0 4px #5483b78c,0 0 24px #50a9f34a,inset 0 0 0 3px #79bdf79c}
+.calculator-shell[data-look="crystal"][data-theme] .key.key--binary{background-color:var(--world-key-base);color:var(--world-key-ink)}
+.calculator-shell[data-look="crystal"][data-theme="dark"] .key.key--equals{background-color:#1261b1;color:white;border-color:#b7e8ff}
+.calculator-shell[data-look="scroll"][data-theme="dark"]{--world-housing:color-mix(in srgb,#2a1b13 74%,transparent)}
+.calculator-shell[data-look="scroll"][data-theme="dark"] .console-chassis>.calculator,
+.calculator-shell[data-look="scroll"][data-theme="dark"] .console-chassis>.calculator-history{background-color:#2a1e16ee}
+.calculator-shell[data-look="scroll"][data-theme] .console-chassis::before,
+.calculator-shell[data-look="scroll"][data-theme] .console-chassis::after{background:linear-gradient(0deg,#6d3d1a,#edbb70 40%,#b37c42 60%,#f0ca85);box-shadow:0 1px 3px #2b160c}
+.calculator-shell[data-look="scroll"][data-theme] .key.key--binary{background-color:var(--world-key-base);color:var(--world-key-ink)}
+.calculator-shell[data-look="scroll"][data-theme="dark"] .key.key--equals{background-color:#a54a13;color:white;border-color:#e9be7f}
+.calculator-shell[data-look][data-theme="light"]{--world-housing:color-mix(in srgb,var(--look-panel) 94%,transparent)}
+.calculator-shell[data-look][data-theme="light"] .console-chassis>.calculator-header{background-color:color-mix(in srgb,var(--look-panel) 94%,transparent)}
+/* A genuine right-docked native dialog with one full-width thumbnail ribbon
+   per existing world. The existing open/close, pressed state, focus recovery,
+   lazy signed preview assets and theme names remain unchanged. */
+.calculator-shell[data-look][data-theme] .look-dialog{
+ position:fixed;inset:clamp(8px,2vw,24px) clamp(8px,2vw,24px) clamp(8px,2vw,24px) auto;margin:0;
+ width:min(29rem,calc(100% - 16px));max-width:calc(100% - 16px);max-height:calc(100dvh - 16px);
+ padding:1rem;overflow:auto;overscroll-behavior:contain;border:1px solid var(--world-metal);border-radius:12px;
+ background:var(--look-panel);box-shadow:-12px 0 48px #0008,0 0 0 1px var(--world-metal);
+}
+.calculator-shell[data-look][data-theme] .look-dialog::backdrop{background:#07091285}
+.calculator-shell[data-look][data-theme] .look-grid{grid-template-columns:minmax(0,1fr);gap:.4rem}
+.calculator-shell[data-look][data-theme] .look-option{
+ position:relative;isolation:isolate;overflow:hidden;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto;
+ padding:.48rem .7rem;min-height:52px;border:1px solid color-mix(in srgb,var(--swatch-b) 50%,var(--swatch-a));
+ border-radius:7px;background:var(--swatch-a);color:#fff;gap:.4rem;
+}
+.calculator-shell[data-look][data-theme] .look-option .look-preview{
+ position:absolute;inset:0 0 0 36%;z-index:-1;aspect-ratio:auto;border:0;border-radius:0;outline:0;
+ background:var(--swatch-a);opacity:.9;pointer-events:none;
+}
+.calculator-shell[data-look][data-theme] .look-option .look-preview img{object-position:center 58%;width:100%;height:100%;object-fit:cover}
+.calculator-shell[data-look][data-theme] .look-option .look-preview::after{
+ content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,var(--swatch-a),color-mix(in srgb,var(--swatch-a) 65%,transparent) 32%,transparent 72%);
+}
+.calculator-shell[data-look][data-theme] .look-option .look-preview .look-swatch{display:none}
+.calculator-shell[data-look][data-theme] .look-option-copy{grid-column:1;z-index:1;position:relative;gap:2px}
+.calculator-shell[data-look][data-theme] .look-option-name{font-family:"Calc Saira",sans-serif;font-weight:700;font-size:1rem;color:#fff;text-shadow:0 1px 3px #000}
+.calculator-shell[data-look][data-theme] .look-option-copy small{color:#f4f4f4;text-shadow:0 1px 3px #000;font-size:.73rem}
+.calculator-shell[data-look][data-theme] .look-selected{grid-column:2;position:relative;color:var(--swatch-b);text-shadow:0 1px 4px #000;z-index:1}
+.calculator-shell[data-look][data-theme] .look-option[aria-pressed="true"]{border-color:var(--swatch-b);box-shadow:inset 0 0 0 1px var(--swatch-b),0 0 7px color-mix(in srgb,var(--swatch-b) 42%,transparent)}
+.calculator-shell[data-look][data-theme] .look-option:focus-visible{outline:2px solid var(--swatch-b);outline-offset:2px}
+@media(max-width:500px){
+ .calculator-shell[data-look][data-theme] .look-dialog{inset:6px 6px 6px auto;width:calc(100% - 12px);max-width:calc(100% - 12px);max-height:calc(100dvh - 12px);padding:.7rem}
+ .calculator-shell[data-look][data-theme] .look-option{min-height:54px;padding:.45rem .6rem}
+ .calculator-shell[data-look][data-theme] .look-option .look-preview{inset:0 0 0 42%}
+}

@@ -9,6 +9,9 @@ import './ApprovedConsole.css';
 import './ReadableContrast.css';
 import './SingleLineResult.css';
 import './PrecisionStudio.css';
+import './WorldMaterials.css';
+import './SculpturalCase.css';
+import {InstrumentCase} from './InstrumentCase';
 import {resultSizeTier,scrollResultKeys,useSingleLineResult} from './singleLineResult';
 import {themes, validLook, defaultLook, themeFor, themePreview} from './themes';
 import {ThemeScene} from './ThemeScene';
@@ -244,6 +247,7 @@ function App() {
       {previousScene&&<ThemeScene key={previousScene.look+'-'+previousScene.tone} look={previousScene.look} tone={previousScene.tone} previous/>}
       <ThemeScene key={look+'-'+theme} look={look} tone={theme} enter={Boolean(previousScene)}/>
       <div className="console-chassis">
+        <InstrumentCase look={look}/>
         <header className="calculator-header">
           <div className="calculator-brand">
             <BrandMark/>
