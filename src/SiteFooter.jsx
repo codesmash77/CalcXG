@@ -11,7 +11,7 @@ export default function SiteFooter(){
  function open(next,event){origin.current=event.currentTarget;setPage(next);dialog.current?.showModal()}
  return <>
   <footer className="calc-site-footer" aria-label="Creator and site information">
-   <div className="calc-credit"><span>© 2026</span><a className="calc-footer-action" href="https://github.com/codesmash77" target="_blank" rel="noopener noreferrer">codesmash77 <ExternalMark/></a></div>
+   <div className="calc-credit"><a className="calc-footer-action" href="https://github.com/codesmash77" target="_blank" rel="noopener noreferrer">codesmash77 <ExternalMark/></a></div>
    <nav aria-label="Site information">
     <button type="button" className="calc-footer-action" aria-haspopup="dialog" onClick={event=>open('privacy',event)}>Privacy</button>
     <button type="button" className="calc-footer-action" aria-haspopup="dialog" onClick={event=>open('terms',event)}>Terms</button>

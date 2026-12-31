@@ -1,6 +1,4 @@
-import React,{useState,useEffect} from 'react';
-import {themePlate} from './themes';
-import ScenicBackdrop from './ScenicBackdrop';
+import React from 'react';
 
 // Decorative original diagrams drawn from the approved A–M concepts.
 // These are artwork, never fabricated readings, and have no interactive controls.
@@ -76,7 +74,8 @@ const art={transit:[TransitDial,'Transit dial'],arcade:[Orbit,'Virtual orbit'],s
 export const ThemeInstrument=React.memo(function ThemeInstrument({look,tone}){
  const entry=art[look];if(!entry)return null;
  const [Art,label]=entry;
- const plate=themePlate(look,tone),[ready,setReady]=useState(false),[failed,setFailed]=useState(false);
- useEffect(()=>{if(!failed)return;const retry=()=>setFailed(false);window.addEventListener('online',retry,{once:true});return()=>window.removeEventListener('online',retry);},[failed]);
- return <figure className="theme-instrument" aria-hidden="true"><figcaption><span>{label}</span><span>ART / {look.toUpperCase()}</span></figcaption>{plate&&!failed&&<img className="instrument-art scene-motion" src={plate} alt="" decoding="async" data-ready={ready} onLoad={e=>{const image=e.currentTarget;if(typeof image.decode==='function')image.decode().catch(()=>{}).then(()=>{if(image.isConnected)setReady(true)});else setReady(true)}} onError={()=>{setReady(false);setFailed(true)}}/>}{!ready&&<svg className="instrument-scenic-fallback" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" focusable="false"><ScenicBackdrop look={look}/></svg>}<svg viewBox="0 0 320 204" focusable="false"><Art/></svg></figure>
+ // The shell already displays the selected world's actual scenic plate.
+ // This small history engraving uses just the existing original vector motif,
+ // avoiding a second large copy of that background inside the history panel.
+ return <figure className="theme-instrument" data-instrument-engraving="true" aria-hidden="true"><svg viewBox="0 0 320 204" focusable="false"><Art/></svg><figcaption><span>{label}</span><span>ART / {look.toUpperCase()}</span></figcaption></figure>
 });

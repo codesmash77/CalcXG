@@ -9,10 +9,14 @@ import './ApprovedConsole.css';
 import './ReadableContrast.css';
 import './SingleLineResult.css';
 import './PrecisionStudio.css';
+import './WorldMaterials.css';
+import './SculpturalCase.css';
+import {InstrumentCase} from './InstrumentCase';
 import {resultSizeTier,scrollResultKeys,useSingleLineResult} from './singleLineResult';
 import {themes, validLook, defaultLook, themeFor, themePreview} from './themes';
 import {ThemeScene} from './ThemeScene';
 import {ThemeInstrument} from './ThemeInstrument';
+import {ThemeSeal} from './ThemeSeal';
 import {CommandContent} from './CommandIcon';
 import {BrandMark} from './BrandMark';
 import SiteFooter from './SiteFooter';
@@ -244,6 +248,7 @@ function App() {
       {previousScene&&<ThemeScene key={previousScene.look+'-'+previousScene.tone} look={previousScene.look} tone={previousScene.tone} previous/>}
       <ThemeScene key={look+'-'+theme} look={look} tone={theme} enter={Boolean(previousScene)}/>
       <div className="console-chassis">
+        <InstrumentCase look={look}/>
         <header className="calculator-header">
           <div className="calculator-brand">
             <BrandMark/>
@@ -378,7 +383,7 @@ function App() {
         <header className="look-dialog-heading"><div><p className="calculator-eyebrow">13 worlds / one calculator</p><h2 id="look-dialog-title">Visual themes</h2></div><button type="button" className="guide-trigger" onClick={()=>lookDialog.current?.close()}>Close</button></header>
         <p className="look-dialog-note">Every style has its own dark and light mode. Your calculation, history and settings stay here.</p>
         <div className="look-grid" role="group" aria-label="Available visual themes">
-          {themes.map(t=><button key={t.id} type="button" data-look-option={t.id} className="look-option" aria-pressed={look===t.id} onClick={()=>chooseLook(t.id)}><span className="look-preview" aria-hidden="true">{lookPreviewOpen&&<img src={themePreview(t.id,theme)} loading="lazy" decoding="async" alt="" width="128" height="80"/>}<span className="look-swatch"><i/><i/><i/></span></span><span className="look-option-copy"><span className="look-option-name">{t.letter} · {t.name}</span><small>{t.tag}</small></span><span aria-hidden="true" className="look-selected">{look===t.id?'●':'○'}</span></button>)}
+          {themes.map(t=><button key={t.id} type="button" data-look-option={t.id} className="look-option" aria-pressed={look===t.id} onClick={()=>chooseLook(t.id)}><ThemeSeal look={t.id}/><span className="look-preview" aria-hidden="true">{lookPreviewOpen&&<img src={themePreview(t.id,theme)} loading="lazy" decoding="async" alt="" width="128" height="80"/>}<span className="look-swatch"><i/><i/><i/></span></span><span className="look-option-copy"><span className="look-option-name">{t.letter} · {t.name}</span><small>{t.tag}</small></span><span aria-hidden="true" className="look-selected">{look===t.id?'●':'○'}</span></button>)}
         </div>
       </dialog>
       <dialog className="calculator-guide" ref={helpDialog} aria-labelledby="calcxg-guide-title"

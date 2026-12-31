@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+ <defs><linearGradient id="plate" x2="1" y2="1"><stop stop-color="#211c29"/><stop offset="1" stop-color="#09090b"/></linearGradient><linearGradient id="metal" x2="1" y2="1"><stop stop-color="#fff8ef"/><stop offset=".44" stop-color="#a7afb9"/><stop offset=".5" stop-color="#fff8ef"/><stop offset="1" stop-color="#e53e50"/></linearGradient><linearGradient id="g" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#e53e50"/><stop offset=".55" stop-color="#a7afb9"/><stop offset="1" stop-color="#fff8ef"/></linearGradient></defs>
+ <path fill="url(#plate)" stroke="#e53e50" stroke-width="1.15" d="M11 1h42l10 10v42l-10 10H11L1 53V11Z"/>
+ <g stroke="#fff8ef" stroke-width=".42" stroke-linejoin="round"><path data-xg-part="upper" fill="url(#metal)" d="M10 14H21L32 26L26 33Z"/><path data-xg-part="lower" fill="url(#metal)" d="M29 35L40 47H29L24 40Z"/><path data-xg-part="g" fill="url(#g)" d="M45 20H61L56 26H46L35 39L40 45H49L53 39H46L50 34H62L54 51H38L28 40Z"/><path data-xg-part="cross" fill="url(#metal)" d="M7 52 38 13H50L18 52Z"/></g>
+ <g fill="none" stroke="#fff8ef" stroke-width="1.05" stroke-linecap="round" opacity=".75"><path d="M11 49 40 14H46"/><path d="M45 21 58 21"/><path d="M40 49H53"/></g><path d="M8 53 18 53 31 37 17 49Z" fill="#e53e50" opacity=".8"/>
+</svg>

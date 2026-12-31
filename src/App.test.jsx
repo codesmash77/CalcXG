@@ -208,13 +208,15 @@ test('approved image previews are absent before opening Styles and unloaded when
  }finally{HTMLDialogElement.prototype.showModal=show;HTMLDialogElement.prototype.close=close}
 });
 
-test('original vector brand is live, decorative, and default visible; full motion is default and no pause control is offered',()=>{
+test('approved XG vector brand is live, decorative, and default visible; full motion is default and no pause control is offered',()=>{
  const {container}=render(<App/>);
  const mark=container.querySelector('svg.calculator-mark');
  expect(mark).toHaveAttribute('aria-hidden','true');
  expect(mark).toHaveAttribute('data-brand-visible','true');
- expect(mark.querySelector('.calc-sigil-orbit')).toHaveAttribute('fill','#f0ebe1');
- expect(mark.querySelectorAll('.calc-sigil-pulse path')).toHaveLength(3);
+ expect(mark).toHaveAttribute('data-mark-system','xg-thirteen');
+ expect([...mark.querySelectorAll('[data-xg-part]')].map(p=>p.getAttribute('data-xg-part'))).toEqual(['upper','lower','g','cross']);
+ expect(mark.querySelector('[data-xg-part="cross"]')).toHaveAttribute('d','M7 52 38 13H50L18 52Z');
+ expect(mark.querySelectorAll('.calc-xg-glint path')).toHaveLength(3);
  const shell=container.querySelector('.calculator-shell');
  expect(shell).toHaveAttribute('data-motion','on');
  expect(screen.queryByRole('button',{name:/Background motion/})).not.toBeInTheDocument();

@@ -1,19 +1,41 @@
-.calculator-mark .calc-sigil-orbit,.calculator-mark .calc-sigil-spark{
- transform-box:view-box;transform-origin:32px 32px;
+/* One geometric XG silhouette; each of the existing thirteen looks supplies
+   its own metal, reflection, edge and cadence. All layers are paint-only. */
+.calculator-shell[data-look] .calculator-mark{
+ --mark-plate:var(--look-bg,#17141d);--mark-sheen:#fff8ef;--mark-mid:#a7afb9;
+ --mark-edge:var(--look-accent,#e53e50);--mark-cycle:3.2s;
+ filter:drop-shadow(0 2px 3px #0006);
 }
-.calculator-mark .calc-sigil-orbit{animation:calc-sigil-orbit 4s ease-in-out infinite}
-.calculator-mark .calc-sigil-spark{animation:calc-sigil-spark 2.6s ease-in-out infinite}
-.calculator-mark .calc-sigil-pulse path{animation:calc-sigil-pulse 2.4s ease-in-out infinite}
-.calculator-mark .calc-sigil-pulse path:nth-child(2){animation-delay:-.8s}
-.calculator-mark .calc-sigil-pulse path:nth-child(3){animation-delay:-1.6s}
-@keyframes calc-sigil-orbit{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(8deg)}}
-@keyframes calc-sigil-spark{0%,100%{opacity:1}50%{opacity:.55;transform:rotate(7deg)}}
-@keyframes calc-sigil-pulse{0%,100%{opacity:1}50%{opacity:.45}}
-@keyframes calc-sigil-gentle{0%,100%{opacity:1}50%{opacity:.58}}
-@media(prefers-reduced-motion:reduce){
- .calculator-shell[data-motion=system] .calculator-mark :is(.calc-sigil-orbit,.calc-sigil-spark){animation:calc-sigil-gentle 6s ease-in-out infinite;transform:none}
- .calculator-shell[data-motion=system] .calculator-mark .calc-sigil-pulse path{animation-duration:6s}
+.calculator-shell[data-look="transit"] .calculator-mark{--mark-sheen:#e8fcff;--mark-mid:#8cbac6;--mark-cycle:3.8s}
+.calculator-shell[data-look="tactical"] .calculator-mark{--mark-sheen:#daffff;--mark-mid:#779fac;--mark-cycle:2.8s}
+.calculator-shell[data-look="street"] .calculator-mark{--mark-sheen:#fff9bf;--mark-mid:#d0ad4d;--mark-cycle:2.6s}
+.calculator-shell[data-look="mechanical"] .calculator-mark{--mark-sheen:#eef4f5;--mark-mid:#909aa2;--mark-cycle:3.3s}
+.calculator-shell[data-look="arcade"] .calculator-mark{--mark-sheen:#f0ddff;--mark-mid:#a18bdc;--mark-cycle:2.45s}
+.calculator-shell[data-look="crystal"] .calculator-mark{--mark-sheen:#eefaff;--mark-mid:#88b9ef;--mark-cycle:4s}
+.calculator-shell[data-look="amber"] .calculator-mark{--mark-sheen:#fff3d0;--mark-mid:#c6a563;--mark-cycle:4.4s}
+.calculator-shell[data-look="runeglass"] .calculator-mark{--mark-sheen:#e3ffe9;--mark-mid:#89b898;--mark-cycle:4.8s}
+.calculator-shell[data-look="infinity"] .calculator-mark{--mark-sheen:#f0edff;--mark-mid:#8da4df;--mark-cycle:3.5s}
+.calculator-shell[data-look="eclipse"] .calculator-mark{--mark-sheen:#fff5ec;--mark-mid:#a8a4ad;--mark-cycle:3.1s}
+.calculator-shell[data-look="scroll"] .calculator-mark{--mark-sheen:#fff0c8;--mark-mid:#c9a46f;--mark-cycle:4.2s}
+.calculator-shell[data-look="storm"] .calculator-mark{--mark-sheen:#fff0f4;--mark-mid:#be8f9a;--mark-cycle:2.9s}
+.calculator-shell[data-look="iris"] .calculator-mark{--mark-sheen:#fff0f5;--mark-mid:#bd8da5;--mark-cycle:2.7s}
+.calculator-shell[data-theme="light"] .calculator-mark{--mark-plate:#282431;--mark-edge:var(--look-accent,#a51f3b)}
+.calculator-mark .calc-xg-glint{animation:calc-xg-reflection var(--mark-cycle,3.2s) ease-in-out infinite}
+.calculator-mark .calc-xg-edge-flare{animation:calc-xg-rim var(--mark-cycle,3.2s) ease-in-out infinite;animation-delay:-.7s}
+@keyframes calc-xg-reflection{0%,100%{opacity:.45}48%{opacity:1}70%{opacity:.68}}
+@keyframes calc-xg-rim{0%,100%{opacity:.42}45%{opacity:1}65%{opacity:.65}}
+.calculator-shell[data-motion=still] .calculator-mark :is(.calc-xg-glint,.calc-xg-edge-flare){animation:none;opacity:1}
+.calculator-shell[data-motion-visible=false] .calculator-mark :is(.calc-xg-glint,.calc-xg-edge-flare),
+.calculator-mark[data-brand-visible=false] :is(.calc-xg-glint,.calc-xg-edge-flare){animation-play-state:paused!important}
+/* Do not hide or restructure the existing right theme selector or its previews.
+   Highlight the selected world's own swatch material without changing targets. */
+.calculator-shell .look-option[aria-pressed="true"] .look-preview{outline:1px solid var(--swatch-b);outline-offset:1px}
+.calculator-shell .look-preview .look-swatch{background:var(--swatch-a);box-shadow:0 -1px 4px color-mix(in srgb,var(--swatch-b) 70%,transparent)}
+
+/* In-app signature: the existing exact four-path XG silhouette, unboxed and
+   optically larger. Installed/tab/portfolio icon assets remain untouched. */
+.calculator-shell[data-look] .calculator-mark{
+ width:clamp(3rem,13.6vw,3.5rem);
+ filter:drop-shadow(0 2px 3px #0009) drop-shadow(0 0 2px color-mix(in srgb,var(--mark-edge) 65%,transparent));
 }
-.calculator-shell[data-motion=still] .calculator-mark :is(.calc-sigil-orbit,.calc-sigil-spark,.calc-sigil-pulse path){animation:none;transform:none;opacity:1}
-.calculator-shell[data-motion-visible=false] .calculator-mark :is(.calc-sigil-orbit,.calc-sigil-spark,.calc-sigil-pulse path),
-.calculator-mark[data-brand-visible=false] :is(.calc-sigil-orbit,.calc-sigil-spark,.calc-sigil-pulse path){animation-play-state:paused!important}
+.calculator-shell[data-look] .calculator-mark .calc-xg-plate{opacity:0}
+.calculator-shell[data-look] .calculator-mark .calc-xg-silhouette{stroke-width:.62}
